@@ -1,0 +1,25 @@
+<resources>
+    <string name="app_name">ApexOS</string>
+    <string name="os_name">ApexOS</string>
+    <string name="os_version">ApexOS 11 Pro • Neon Edition</string>
+    <string name="os_author">ApexMods</string>
+    <string name="os_author_label">Created by ApexMods • YouTube</string>
+    <string name="boot_initializing">Initializing Neon Fluent Kernel...</string>
+    <string name="lock_tap_to_sign_in">Tap or swipe up to sign in</string>
+    <string name="lock_sign_in">Sign In</string>
+    <string name="lock_welcome">Welcome to ApexOS</string>
+    <string name="start_search_placeholder">Search apps, files, and settings...</string>
+    <string name="start_pinned">Pinned</string>
+    <string name="start_recommended">Recommended</string>
+    <string name="taskbar_start_desc">Open Start Menu</string>
+    <string name="taskbar_search_desc">Open Search</string>
+    <string name="taskbar_quick_settings_desc">Open Quick Settings</string>
+    <string name="taskbar_notifications_desc">Open Notifications and Calendar</string>
+    <string name="window_minimize_desc">Minimize window</string>
+    <string name="window_maximize_desc">Maximize or restore window</string>
+    <string name="window_close_desc">Close window</string>
+    <string name="power_shutdown">Shut down</string>
+    <string name="power_restart">Restart</string>
+    <string name="power_lock">Lock</string>
+    <string name="power_wake">Power On ApexOS</string>
+</resources>

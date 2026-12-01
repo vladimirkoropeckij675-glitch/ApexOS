@@ -1,0 +1,6 @@
+{
+  "name": "ApexOS",
+  "description": "Windows 11 emulator in a white and red neon aesthetic with smooth animations, created by ApexMods.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
