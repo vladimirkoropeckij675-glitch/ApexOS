@@ -123,40 +123,27 @@ fun SnakeGameApp() {
         }
     }
 
-    Column(
+    Row(
         modifier = Modifier
             .fillMaxSize()
-            .padding(12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .padding(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("SCORE $score", fontFamily = OrbitronFontFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = NeonCrimsonBright)
-            Text("BEST $bestScore", fontFamily = OrbitronFontFamily, fontSize = 12.sp, color = palette.textSecondary)
-            IconButton(onClick = { resetGame() }, modifier = Modifier.size(36.dp)) {
-                Icon(Icons.Rounded.Refresh, contentDescription = "Restart", tint = palette.textPrimary)
-            }
-        }
-
         Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .clip(RoundedCornerShape(16.dp))
+                .fillMaxSize()
+                .weight(1.25f)
+                .clip(RoundedCornerShape(14.dp))
                 .background(Color(0xFF07070C))
-                .border(1.2.dp, NeonCrimsonBright.copy(alpha = 0.7f), RoundedCornerShape(16.dp)),
+                .border(1.2.dp, NeonCrimsonBright.copy(alpha = 0.7f), RoundedCornerShape(14.dp)),
             contentAlignment = Alignment.Center
         ) {
-            Canvas(modifier = Modifier.fillMaxSize().padding(8.dp)) {
+            Canvas(modifier = Modifier.fillMaxSize().padding(6.dp)) {
                 val cellW = size.width / gridW
                 val cellH = size.height / gridH
                 val pad = 2f
 
-                // Food glow
                 drawCircle(
                     color = NeonCrimson.copy(alpha = 0.35f),
                     radius = minOf(cellW, cellH) * 0.65f,
@@ -168,7 +155,6 @@ fun SnakeGameApp() {
                     center = Offset((food.x + 0.5f) * cellW, (food.y + 0.5f) * cellH)
                 )
 
-                // Snake segments
                 snake.forEachIndexed { idx, pt ->
                     val col = if (idx == 0) NeonWhitePure else NeonCrimsonBright.copy(alpha = (1f - idx * 0.03f).coerceAtLeast(0.45f))
                     drawRoundRect(
@@ -184,20 +170,39 @@ fun SnakeGameApp() {
                 Button(
                     onClick = { resetGame() },
                     colors = ButtonDefaults.buttonColors(containerColor = NeonCrimson, contentColor = NeonWhitePure),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(10.dp)
                 ) {
-                    Text("Game Over • Play Again")
+                    Text("Game Over • Retry")
                 }
             }
         }
 
-        // Touch D-Pad
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            DpadKey(Icons.Rounded.KeyboardArrowUp) { if (direction.y != 1) direction = GridPt(0, -1) }
-            Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                DpadKey(Icons.Rounded.KeyboardArrowLeft) { if (direction.x != 1) direction = GridPt(-1, 0) }
-                DpadKey(Icons.Rounded.KeyboardArrowDown) { if (direction.y != -1) direction = GridPt(0, 1) }
-                DpadKey(Icons.Rounded.KeyboardArrowRight) { if (direction.x != -1) direction = GridPt(1, 0) }
+        Column(
+            modifier = Modifier.weight(0.85f),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text("SCORE $score", fontFamily = OrbitronFontFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = NeonCrimsonBright)
+                    Text("BEST $bestScore", fontFamily = OrbitronFontFamily, fontSize = 11.sp, color = palette.textSecondary)
+                }
+                IconButton(onClick = { resetGame() }, modifier = Modifier.size(34.dp)) {
+                    Icon(Icons.Rounded.Refresh, contentDescription = "Restart", tint = palette.textPrimary)
+                }
+            }
+
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                DpadKey(Icons.Rounded.KeyboardArrowUp) { if (direction.y != 1) direction = GridPt(0, -1) }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    DpadKey(Icons.Rounded.KeyboardArrowLeft) { if (direction.x != 1) direction = GridPt(-1, 0) }
+                    DpadKey(Icons.Rounded.KeyboardArrowDown) { if (direction.y != -1) direction = GridPt(0, 1) }
+                    DpadKey(Icons.Rounded.KeyboardArrowRight) { if (direction.x != -1) direction = GridPt(1, 0) }
+                }
             }
         }
     }
@@ -208,10 +213,10 @@ private fun DpadKey(icon: androidx.compose.ui.graphics.vector.ImageVector, onCli
     val palette = LocalApexNeonPalette.current
     Box(
         modifier = Modifier
-            .size(48.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .size(44.dp)
+            .clip(RoundedCornerShape(10.dp))
             .background(palette.cardSurface)
-            .border(1.dp, NeonCrimsonBright.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+            .border(1.dp, NeonCrimsonBright.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
@@ -405,30 +410,32 @@ fun TicTacToeApp() {
         }
     }
 
-    Column(
+    Row(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween
+            .padding(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(18.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("YOU (X): $playerWins", fontFamily = OrbitronFontFamily, fontSize = 13.sp, color = palette.textPrimary)
-            Text("AI (O): $aiWins", fontFamily = OrbitronFontFamily, fontSize = 13.sp, color = NeonCrimsonBright)
-        }
-
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(
+            modifier = Modifier.aspectRatio(1f),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
             for (r in 0..2) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     for (c in 0..2) {
                         val idx = r * 3 + c
                         val cell = board[idx]
                         Box(
                             modifier = Modifier
-                                .size(82.dp)
-                                .clip(RoundedCornerShape(16.dp))
+                                .weight(1f)
+                                .fillMaxSize()
+                                .clip(RoundedCornerShape(12.dp))
                                 .background(palette.cardSurface)
-                                .border(1.2.dp, NeonCrimsonBright.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+                                .border(1.2.dp, NeonCrimsonBright.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
                                 .clickable { makeMove(idx) },
                             contentAlignment = Alignment.Center
                         ) {
@@ -436,7 +443,7 @@ fun TicTacToeApp() {
                                 text = cell,
                                 fontFamily = OrbitronFontFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 32.sp,
+                                fontSize = 26.sp,
                                 color = if (cell == "O") NeonCrimsonBright else palette.textPrimary
                             )
                         }
@@ -445,7 +452,13 @@ fun TicTacToeApp() {
             }
         }
 
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(
+            modifier = Modifier.weight(1f),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text("YOU (X): $playerWins", fontFamily = OrbitronFontFamily, fontSize = 14.sp, color = palette.textPrimary)
+            Text("AI (O): $aiWins", fontFamily = OrbitronFontFamily, fontSize = 14.sp, color = NeonCrimsonBright)
             if (winner != null) {
                 Text(
                     text = if (winner == "Draw") "Draw" else "$winner Wins!",
@@ -460,7 +473,7 @@ fun TicTacToeApp() {
                     winner = null
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = NeonCrimson, contentColor = NeonWhitePure),
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(10.dp)
             ) {
                 Text("New Round")
             }

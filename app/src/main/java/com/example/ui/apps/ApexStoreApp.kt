@@ -13,8 +13,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -40,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.ApexAppId
@@ -61,16 +63,24 @@ fun ApexStoreApp(
     onOpenApp: (ApexAppId) -> Unit
 ) {
     val palette = LocalApexNeonPalette.current
-    val categories = remember { listOf("All", "Games", "Media", "Creative", "Tools", "Dev", "System") }
+    val categories = remember { listOf("All", "Games", "Tools", "Dev", "Media", "Creative", "System") }
     var selectedCategory by remember { mutableStateOf("All") }
 
     val catalog = remember {
         listOf(
+            ApexAppId.GAME_2048,
+            ApexAppId.MINESWEEPER,
+            ApexAppId.FLAPPY,
             ApexAppId.SNAKE,
-            ApexAppId.MUSIC,
+            ApexAppId.MEMORY,
             ApexAppId.TICTACTOE,
-            ApexAppId.CLOCK,
+            ApexAppId.MUSIC,
             ApexAppId.PAINT,
+            ApexAppId.CALENDAR,
+            ApexAppId.CONVERTER,
+            ApexAppId.STICKY_NOTES,
+            ApexAppId.VAULT,
+            ApexAppId.CLOCK,
             ApexAppId.TASK_MANAGER,
             ApexAppId.PYTHON,
             ApexAppId.BROWSER
@@ -84,66 +94,62 @@ fun ApexStoreApp(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // Store Hero Header
+        // Compact Landscape Store Header + Category Row
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(14.dp))
                 .background(Brush.horizontalGradient(listOf(NeonCrimson.copy(alpha = 0.25f), palette.cardSurface)))
-                .border(1.2.dp, neonBorderBrush(true), RoundedCornerShape(16.dp))
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .border(1.1.dp, neonBorderBrush(true), RoundedCornerShape(14.dp))
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     text = "APEXSTORE",
                     fontFamily = OrbitronFontFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp,
-                    letterSpacing = 1.5.sp,
+                    fontSize = 15.sp,
+                    letterSpacing = 1.4.sp,
                     color = palette.textPrimary
                 )
                 Text(
                     text = "by ApexMods",
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelSmall,
                     color = NeonCrimsonBright
                 )
             }
-            Text(
-                text = "${installedOptionalApps.size + 2} installed",
-                style = MaterialTheme.typography.labelMedium,
-                color = palette.textSecondary
-            )
-        }
-
-        // Category Chips
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            categories.forEach { cat ->
-                FilterChip(
-                    selected = selectedCategory == cat,
-                    onClick = { selectedCategory = cat },
-                    label = { Text(cat) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = NeonCrimson,
-                        selectedLabelColor = NeonWhitePure,
-                        labelColor = palette.textPrimary
+            Row(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .horizontalScroll(rememberScrollState())
+                    .padding(start = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                categories.forEach { cat ->
+                    FilterChip(
+                        selected = selectedCategory == cat,
+                        onClick = { selectedCategory = cat },
+                        label = { Text(cat, fontSize = 11.sp) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = NeonCrimson,
+                            selectedLabelColor = NeonWhitePure,
+                            labelColor = palette.textPrimary
+                        )
                     )
-                )
+                }
             }
         }
 
-        // App Catalog List
-        LazyColumn(
+        // 2+ Column Adaptive PC Store Grid
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(235.dp),
             modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             items(filtered, key = { it.name }) { app ->
@@ -153,24 +159,32 @@ fun ApexStoreApp(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(14.dp))
                         .background(palette.cardSurface)
-                        .border(1.dp, palette.neonWhiteBorder.copy(alpha = 0.4f), RoundedCornerShape(16.dp))
-                        .padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                        .border(1.dp, palette.neonWhiteBorder.copy(alpha = 0.38f), RoundedCornerShape(14.dp))
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        ApexAppIconBadge(appId = app, size = 44.dp, iconSize = 22.dp, highlighted = isInstalled)
+                        ApexAppIconBadge(appId = app, size = 38.dp, iconSize = 19.dp, highlighted = isInstalled)
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(app.title, style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
+                            Text(
+                                text = app.title,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = palette.textPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                             Text(
                                 text = "${app.storeTagline.ifEmpty { app.category }} • ${app.storeSize}",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = palette.textSecondary
+                                color = palette.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
 
@@ -178,29 +192,33 @@ fun ApexStoreApp(
                             Text(
                                 text = "${(installProgress * 100).toInt()}%",
                                 fontFamily = OrbitronFontFamily,
-                                fontSize = 12.sp,
+                                fontSize = 11.sp,
                                 color = NeonCrimsonBright
                             )
                         } else if (isInstalled) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Button(
                                     onClick = { onOpenApp(app) },
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = RoundedCornerShape(8.dp),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = palette.glassSurfaceStrong,
                                         contentColor = palette.textPrimary
                                     )
                                 ) {
-                                    Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(15.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Open")
+                                    Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(14.dp))
+                                    Spacer(modifier = Modifier.width(3.dp))
+                                    Text("Open", fontSize = 11.sp)
                                 }
                                 if (!app.isCoreApp) {
-                                    IconButton(onClick = { onUninstallApp(app) }) {
+                                    IconButton(
+                                        onClick = { onUninstallApp(app) },
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
                                         Icon(
                                             imageVector = Icons.Rounded.DeleteOutline,
                                             contentDescription = "Uninstall ${app.title}",
-                                            tint = NeonCrimsonBright
+                                            tint = NeonCrimsonBright,
+                                            modifier = Modifier.size(16.dp)
                                         )
                                     }
                                 }
@@ -209,15 +227,15 @@ fun ApexStoreApp(
                             Button(
                                 onClick = { onInstallApp(app) },
                                 enabled = installingAppId == null,
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(8.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = NeonCrimson,
                                     contentColor = NeonWhitePure
                                 )
                             ) {
-                                Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Get")
+                                Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(14.dp))
+                                Spacer(modifier = Modifier.width(3.dp))
+                                Text("Get", fontSize = 11.sp)
                             }
                         }
                     }
@@ -227,7 +245,7 @@ fun ApexStoreApp(
                             progress = { installProgress },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(4.dp)
+                                .height(3.dp)
                                 .clip(RoundedCornerShape(50)),
                             color = NeonCrimsonBright,
                             trackColor = palette.neonWhiteBorder.copy(alpha = 0.25f)

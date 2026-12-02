@@ -96,7 +96,7 @@ fun LockScreen(
 
     LaunchedEffect(isSigningIn) {
         if (isSigningIn) {
-            delay(550L)
+            delay(480L)
             onSignIn()
         }
     }
@@ -104,18 +104,18 @@ fun LockScreen(
     val chevronTransition = rememberInfiniteTransition(label = "lock_chevron")
     val chevronOffset by chevronTransition.animateFloat(
         initialValue = 0f,
-        targetValue = -10f,
+        targetValue = -8f,
         animationSpec = infiniteRepeatable(
-            animation = tween(1100, easing = FastOutSlowInEasing),
+            animation = tween(1000, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "chevron_offset"
     )
 
     val scrimColor = if (settings.wallpaperPreset.isLightBackdrop) {
-        if (showLoginCard) Color(0x88FFFFFF) else Color(0x28FFFFFF)
+        if (showLoginCard) Color(0x88FFFFFF) else Color(0x22FFFFFF)
     } else {
-        if (showLoginCard) Color(0xAA06060B) else Color(0x4406060B)
+        if (showLoginCard) Color(0xAA06060B) else Color(0x3806060B)
     }
 
     val heroInk = if (settings.wallpaperPreset.isLightBackdrop) Color(0xFF101119) else NeonWhitePure
@@ -126,8 +126,8 @@ fun LockScreen(
             .fillMaxSize()
             .pointerInput(showLoginCard) {
                 detectVerticalDragGestures { _, dragAmount ->
-                    if (dragAmount < -24f && !showLoginCard) showLoginCard = true
-                    else if (dragAmount > 32f && showLoginCard && !isSigningIn) showLoginCard = false
+                    if (dragAmount < -22f && !showLoginCard) showLoginCard = true
+                    else if (dragAmount > 28f && showLoginCard && !isSigningIn) showLoginCard = false
                 }
             }
             .testTag("lock_screen")
@@ -144,10 +144,10 @@ fun LockScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .safeDrawingPadding()
-                .padding(horizontal = 24.dp, vertical = 16.dp),
+                .padding(horizontal = 24.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Minimal Top Status Row
+            // Compact Top Status Bar
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -158,16 +158,16 @@ fun LockScreen(
                         .clip(RoundedCornerShape(50))
                         .background(palette.glassSurfaceStrong)
                         .border(1.dp, neonBorderBrush(true), RoundedCornerShape(50))
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    ApexOsEmblem(modifier = Modifier.size(16.dp), animated = false)
+                    ApexOsEmblem(modifier = Modifier.size(14.dp), animated = false)
                     Text(
                         text = "ApexOS",
                         fontFamily = OrbitronFontFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp,
+                        fontSize = 11.sp,
                         letterSpacing = 1.sp,
                         color = palette.textPrimary
                     )
@@ -178,12 +178,12 @@ fun LockScreen(
                         .clip(RoundedCornerShape(50))
                         .background(palette.glassSurface)
                         .border(1.dp, palette.neonWhiteBorder, RoundedCornerShape(50))
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(Icons.Rounded.Wifi, contentDescription = null, tint = palette.textPrimary, modifier = Modifier.size(15.dp))
-                    Icon(Icons.Rounded.BatteryChargingFull, contentDescription = null, tint = NeonCrimsonBright, modifier = Modifier.size(15.dp))
+                    Icon(Icons.Rounded.Wifi, contentDescription = null, tint = palette.textPrimary, modifier = Modifier.size(14.dp))
+                    Icon(Icons.Rounded.BatteryChargingFull, contentDescription = null, tint = NeonCrimsonBright, modifier = Modifier.size(14.dp))
                 }
             }
 
@@ -192,8 +192,8 @@ fun LockScreen(
             AnimatedContent(
                 targetState = showLoginCard,
                 transitionSpec = {
-                    (fadeIn(tween(320)) + slideInVertically(tween(320)) { it / 5 } + scaleIn(tween(320), initialScale = 0.94f)) togetherWith
-                        (fadeOut(tween(220)) + slideOutVertically(tween(220)) { -it / 6 })
+                    (fadeIn(tween(300)) + slideInVertically(tween(300)) { it / 5 } + scaleIn(tween(300), initialScale = 0.94f)) togetherWith
+                        (fadeOut(tween(200)) + slideOutVertically(tween(200)) { -it / 6 })
                 },
                 label = "lock_to_signin"
             ) { showingLogin ->
@@ -201,7 +201,7 @@ fun LockScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .widthIn(max = 420.dp)
+                            .widthIn(max = 520.dp)
                             .clickable { showLoginCard = true },
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
@@ -209,41 +209,41 @@ fun LockScreen(
                             text = formattedTime.ifEmpty { "09:30" },
                             fontFamily = OrbitronFontFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 74.sp,
+                            fontSize = 64.sp,
                             letterSpacing = 3.sp,
                             color = heroInk
                         )
-                        Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = formattedDate.ifEmpty { "Wednesday, December 2" },
                             style = MaterialTheme.typography.titleMedium,
                             color = heroSubInk
                         )
-                        Spacer(modifier = Modifier.height(54.dp))
+                        Spacer(modifier = Modifier.height(18.dp))
                         Icon(
                             imageVector = Icons.Rounded.KeyboardArrowUp,
                             contentDescription = "Unlock",
                             tint = NeonCrimsonBright,
                             modifier = Modifier
-                                .size(34.dp)
+                                .size(30.dp)
                                 .offset(y = chevronOffset.dp)
                                 .testTag("lock_unlock_trigger")
                         )
                     }
                 } else {
-                    Column(
+                    // Horizontal PC Sign-In Card (never clips vertically in landscape!)
+                    Row(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .widthIn(max = 340.dp)
-                            .clip(RoundedCornerShape(28.dp))
+                            .widthIn(min = 380.dp, max = 460.dp)
+                            .clip(RoundedCornerShape(24.dp))
                             .background(palette.glassSurfaceStrong)
-                            .border(1.4.dp, neonBorderBrush(true), RoundedCornerShape(28.dp))
-                            .padding(horizontal = 26.dp, vertical = 28.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                            .border(1.4.dp, neonBorderBrush(true), RoundedCornerShape(24.dp))
+                            .padding(horizontal = 24.dp, vertical = 20.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(20.dp)
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(96.dp)
+                                .size(84.dp)
                                 .drawBehind {
                                     drawCircle(
                                         brush = Brush.radialGradient(
@@ -253,7 +253,7 @@ fun LockScreen(
                                     )
                                 }
                                 .clip(CircleShape)
-                                .border(2.2.dp, neonBorderBrush(true), CircleShape)
+                                .border(2.dp, neonBorderBrush(true), CircleShape)
                         ) {
                             Image(
                                 painter = painterResource(id = R.drawable.img_apexmods_avatar_1796146294293),
@@ -263,48 +263,46 @@ fun LockScreen(
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(16.dp))
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.os_author),
+                                fontFamily = OrbitronFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 20.sp,
+                                letterSpacing = 1.4.sp,
+                                color = palette.textPrimary
+                            )
+                            Text(
+                                text = "ApexOS • YouTube",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = NeonCrimsonBright
+                            )
 
-                        Text(
-                            text = stringResource(R.string.os_author),
-                            fontFamily = OrbitronFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 22.sp,
-                            letterSpacing = 1.4.sp,
-                            color = palette.textPrimary
-                        )
-
-                        Spacer(modifier = Modifier.height(4.dp))
-
-                        Text(
-                            text = "ApexOS • YouTube",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = NeonCrimsonBright
-                        )
-
-                        Spacer(modifier = Modifier.height(22.dp))
-
-                        if (isSigningIn) {
-                            NeonLoadingSpinner(modifier = Modifier.size(34.dp))
-                        } else {
-                            Button(
-                                onClick = { isSigningIn = true },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(50.dp)
-                                    .testTag("sign_in_button"),
-                                shape = RoundedCornerShape(16.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = NeonCrimson, contentColor = NeonWhitePure)
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.lock_sign_in),
-                                    fontFamily = OrbitronFontFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp,
-                                    letterSpacing = 1.sp
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
+                            if (isSigningIn) {
+                                NeonLoadingSpinner(modifier = Modifier.size(32.dp))
+                            } else {
+                                Button(
+                                    onClick = { isSigningIn = true },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(44.dp)
+                                        .testTag("sign_in_button"),
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = NeonCrimson, contentColor = NeonWhitePure)
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.lock_sign_in),
+                                        fontFamily = OrbitronFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp,
+                                        letterSpacing = 1.sp
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(16.dp))
+                                }
                             }
                         }
                     }
@@ -328,24 +326,24 @@ fun LockScreen(
                     IconButton(
                         onClick = onRestart,
                         modifier = Modifier
-                            .size(48.dp)
+                            .size(40.dp)
                             .clip(CircleShape)
                             .background(palette.glassSurface)
                             .border(1.dp, palette.neonWhiteBorder, CircleShape)
                             .testTag("lock_restart_button")
                     ) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.power_restart), tint = palette.textPrimary, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.power_restart), tint = palette.textPrimary, modifier = Modifier.size(18.dp))
                     }
                     IconButton(
                         onClick = onShutDown,
                         modifier = Modifier
-                            .size(48.dp)
+                            .size(40.dp)
                             .clip(CircleShape)
                             .background(palette.glassSurface)
                             .border(1.dp, NeonCrimsonBright.copy(alpha = 0.7f), CircleShape)
                             .testTag("lock_shutdown_button")
                     ) {
-                        Icon(Icons.Rounded.PowerSettingsNew, contentDescription = stringResource(R.string.power_shutdown), tint = NeonCrimsonBright, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Rounded.PowerSettingsNew, contentDescription = stringResource(R.string.power_shutdown), tint = NeonCrimsonBright, modifier = Modifier.size(18.dp))
                     }
                 }
             }

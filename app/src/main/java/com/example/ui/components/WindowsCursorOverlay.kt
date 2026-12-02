@@ -29,6 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -44,38 +45,66 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import com.example.model.CursorColorPreset
 import com.example.ui.theme.LocalApexNeonPalette
-import com.example.ui.theme.NeonCrimson
 import com.example.ui.theme.NeonCrimsonBright
-import com.example.ui.theme.NeonWhitePure
+import kotlinx.coroutines.delay
 
 /**
  * Wraps the OS root to track all pointer positions non-invasively (PointerEventPass.Initial)
- * and renders a crisp Windows-style white & red neon arrow cursor with click ripple feedback.
+ * and renders a responsive Windows-style neon arrow cursor offset cleanly away from the fingertip
+ * so the finger never obscures the cursor tip.
  */
 @Composable
 fun WindowsCursorContainer(
     enabled: Boolean,
     showTrackpad: Boolean,
     onCloseTrackpad: () -> Unit,
+    colorPreset: CursorColorPreset = CursorColorPreset.WHITE_RED,
+    cursorScale: Float = 1.0f,
+    cursorOffsetDp: Float = 30f,
+    trailEnabled: Boolean = true,
+    onPointerDown: () -> Unit = {},
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
+    val density = LocalDensity.current
+    val offsetPx = with(density) { cursorOffsetDp.dp.toPx() }
+
     var containerSize by remember { mutableStateOf(IntSize.Zero) }
-    val cursorPos: MutableState<Offset> = remember { mutableStateOf(Offset(260f, 360f)) }
+    val cursorPos: MutableState<Offset> = remember { mutableStateOf(Offset(280f, 180f)) }
+    val touchPoint: MutableState<Offset?> = remember { mutableStateOf(null) }
+    var isPressed by remember { mutableStateOf(false) }
     var clickPulseCount by remember { mutableIntStateOf(0) }
+    var lastMoveTimestamp by remember { mutableStateOf(0L) }
+
+    val trailPoints = remember { mutableStateListOf<Offset>() }
     val rippleRadius = remember { Animatable(0f) }
     val rippleAlpha = remember { Animatable(0f) }
 
     LaunchedEffect(clickPulseCount) {
         if (clickPulseCount > 0) {
-            rippleRadius.snapTo(4f)
-            rippleAlpha.snapTo(0.85f)
-            rippleRadius.animateTo(38f, tween(280))
-            rippleAlpha.animateTo(0f, tween(160))
+            rippleRadius.snapTo(3f)
+            rippleAlpha.snapTo(0.9f)
+            rippleRadius.animateTo(34f * cursorScale.coerceIn(0.75f, 1.5f), tween(220))
+            rippleAlpha.animateTo(0f, tween(130))
+        }
+    }
+
+    // Fade out trail dots automatically when cursor rests
+    LaunchedEffect(lastMoveTimestamp, trailEnabled) {
+        if (!trailEnabled) {
+            trailPoints.clear()
+            return@LaunchedEffect
+        }
+        delay(220L)
+        while (trailPoints.isNotEmpty()) {
+            trailPoints.removeAt(0)
+            delay(28L)
         }
     }
 
@@ -84,21 +113,45 @@ fun WindowsCursorContainer(
             .fillMaxSize()
             .onSizeChanged { newSize ->
                 if (containerSize == IntSize.Zero && newSize.width > 0 && newSize.height > 0) {
-                    cursorPos.value = Offset(newSize.width * 0.45f, newSize.height * 0.42f)
+                    cursorPos.value = Offset(newSize.width * 0.48f, newSize.height * 0.44f)
                 }
                 containerSize = newSize
             }
-            .pointerInput(enabled) {
+            .pointerInput(enabled, offsetPx, trailEnabled, containerSize) {
                 if (!enabled) return@pointerInput
                 awaitPointerEventScope {
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
                         val change = event.changes.firstOrNull()
                         if (change != null) {
-                            // Do NOT consume — let all UI buttons, drags & WebViews work normally
-                            cursorPos.value = change.position
+                            // Never consume so all buttons, drags, games & WebViews respond natively at 0ms latency
+                            val raw = change.position
+                            val maxX = containerSize.width.toFloat().coerceAtLeast(100f)
+                            val maxY = containerSize.height.toFloat().coerceAtLeast(100f)
+
+                            // Offset the visible cursor up-left from the fingertip so the finger does not cover it
+                            val shifted = Offset(
+                                x = (raw.x - offsetPx * 0.42f).coerceIn(4f, maxX - 6f),
+                                y = (raw.y - offsetPx).coerceIn(4f, maxY - 6f)
+                            )
+                            cursorPos.value = shifted
+                            isPressed = change.pressed
+                            touchPoint.value = if (change.pressed) raw else null
+
+                            if (trailEnabled) {
+                                val last = trailPoints.lastOrNull()
+                                if (last == null || (last - shifted).getDistanceSquared() > 36f) {
+                                    trailPoints.add(shifted)
+                                    if (trailPoints.size > 9) {
+                                        trailPoints.removeAt(0)
+                                    }
+                                    lastMoveTimestamp = System.currentTimeMillis()
+                                }
+                            }
+
                             if (change.pressed && !change.previousPressed) {
                                 clickPulseCount++
+                                onPointerDown()
                             }
                         }
                     }
@@ -107,20 +160,20 @@ fun WindowsCursorContainer(
     ) {
         content()
 
-        // Optional floating PC Trackpad for gliding the Windows cursor
+        // Optional compact floating PC Trackpad for gliding the Windows cursor in landscape
         if (enabled && showTrackpad) {
             val palette = LocalApexNeonPalette.current
             Column(
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 84.dp)
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 16.dp, bottom = 58.dp)
                     .zIndex(990f)
-                    .width(240.dp)
-                    .clip(RoundedCornerShape(18.dp))
+                    .width(210.dp)
+                    .clip(RoundedCornerShape(16.dp))
                     .background(palette.glassSurfaceStrong)
-                    .border(1.2.dp, neonBorderBrush(true), RoundedCornerShape(18.dp))
+                    .border(1.2.dp, neonBorderBrush(true), RoundedCornerShape(16.dp))
                     .padding(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -129,37 +182,59 @@ fun WindowsCursorContainer(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        Icon(Icons.Rounded.Mouse, contentDescription = null, tint = NeonCrimsonBright, modifier = Modifier.size(15.dp))
-                        Text("Trackpad", style = MaterialTheme.typography.labelMedium, color = palette.textPrimary)
+                        Icon(
+                            Icons.Rounded.Mouse,
+                            contentDescription = null,
+                            tint = colorPreset.glowColor,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = "Trackpad",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = palette.textPrimary
+                        )
                     }
-                    IconButton(onClick = onCloseTrackpad, modifier = Modifier.size(28.dp)) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Close trackpad", tint = palette.textSecondary, modifier = Modifier.size(16.dp))
+                    IconButton(onClick = onCloseTrackpad, modifier = Modifier.size(26.dp)) {
+                        Icon(
+                            Icons.Rounded.Close,
+                            contentDescription = "Close trackpad",
+                            tint = palette.textSecondary,
+                            modifier = Modifier.size(15.dp)
+                        )
                     }
                 }
 
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(106.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .height(84.dp)
+                        .clip(RoundedCornerShape(10.dp))
                         .background(Color(0xFF0A0A12))
-                        .border(1.dp, NeonCrimsonBright.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
-                        .pointerInput(containerSize) {
+                        .border(1.dp, colorPreset.glowColor.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+                        .pointerInput(containerSize, trailEnabled) {
                             detectDragGestures { change, dragAmount ->
                                 change.consume()
                                 val maxX = containerSize.width.toFloat().coerceAtLeast(100f)
                                 val maxY = containerSize.height.toFloat().coerceAtLeast(100f)
-                                val nextX = (cursorPos.value.x + dragAmount.x * 1.8f).coerceIn(0f, maxX)
-                                val nextY = (cursorPos.value.y + dragAmount.y * 1.8f).coerceIn(0f, maxY)
-                                cursorPos.value = Offset(nextX, nextY)
+                                val next = Offset(
+                                    x = (cursorPos.value.x + dragAmount.x * 1.85f).coerceIn(4f, maxX - 6f),
+                                    y = (cursorPos.value.y + dragAmount.y * 1.85f).coerceIn(4f, maxY - 6f)
+                                )
+                                cursorPos.value = next
+                                touchPoint.value = null
+                                if (trailEnabled) {
+                                    trailPoints.add(next)
+                                    if (trailPoints.size > 9) trailPoints.removeAt(0)
+                                    lastMoveTimestamp = System.currentTimeMillis()
+                                }
                             }
                         },
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "Slide to move cursor",
+                        text = "Glide cursor",
                         style = MaterialTheme.typography.labelSmall,
                         color = Color(0x66FFFFFF)
                     )
@@ -175,49 +250,80 @@ fun WindowsCursorContainer(
                     .zIndex(1000f)
             ) {
                 val pos = cursorPos.value
+                val scale = cursorScale.coerceIn(0.7f, 1.6f)
 
-                // Click ripple ring
-                if (rippleAlpha.value > 0.01f) {
+                // Neon motion trail
+                if (trailEnabled && trailPoints.size > 1) {
+                    val count = trailPoints.size
+                    trailPoints.forEachIndexed { idx, pt ->
+                        val frac = (idx + 1).toFloat() / count.toFloat()
+                        drawCircle(
+                            color = colorPreset.glowColor.copy(alpha = frac * 0.34f),
+                            radius = (2.2f + frac * 3.8f) * scale * 1.dp.toPx(),
+                            center = pt
+                        )
+                    }
+                }
+
+                // Subtle touch-anchor precision cue when finger is pressed and offset > 0
+                val tp = touchPoint.value
+                if (isPressed && tp != null && cursorOffsetDp >= 6f) {
+                    drawLine(
+                        color = colorPreset.glowColor.copy(alpha = 0.28f),
+                        start = tp,
+                        end = pos,
+                        strokeWidth = 1.2.dp.toPx()
+                    )
                     drawCircle(
-                        color = NeonCrimsonBright.copy(alpha = rippleAlpha.value),
-                        radius = rippleRadius.value,
-                        center = pos,
-                        style = Stroke(width = 2.5.dp.toPx())
+                        color = colorPreset.glowColor.copy(alpha = 0.45f),
+                        radius = 3.5.dp.toPx(),
+                        center = tp,
+                        style = Stroke(width = 1.2.dp.toPx())
                     )
                 }
 
-                // Classic Windows 11 Arrow Pointer geometry (tip exactly at pos)
-                val s = 1.dp.toPx()
+                // Click ripple ring at cursor tip
+                if (rippleAlpha.value > 0.01f) {
+                    drawCircle(
+                        color = colorPreset.glowColor.copy(alpha = rippleAlpha.value),
+                        radius = rippleRadius.value,
+                        center = pos,
+                        style = Stroke(width = 2.2.dp.toPx())
+                    )
+                }
+
+                // Crisp Windows 11 Arrow Pointer geometry (tip at pos)
+                val s = 1.dp.toPx() * scale
                 val cursorPath = Path().apply {
                     moveTo(0f, 0f)
-                    lineTo(0f, 22f * s)
-                    lineTo(5.6f * s, 16.8f * s)
-                    lineTo(9.4f * s, 24.4f * s)
-                    lineTo(12.8f * s, 22.8f * s)
-                    lineTo(9.0f * s, 15.2f * s)
-                    lineTo(16.2f * s, 15.2f * s)
+                    lineTo(0f, 20.5f * s)
+                    lineTo(5.2f * s, 15.6f * s)
+                    lineTo(8.8f * s, 22.8f * s)
+                    lineTo(12.0f * s, 21.2f * s)
+                    lineTo(8.4f * s, 14.1f * s)
+                    lineTo(15.1f * s, 14.1f * s)
                     close()
                 }
 
                 withTransform({
                     translate(left = pos.x, top = pos.y)
                 }) {
-                    // Subtle crimson glow halo
+                    // Outer neon halo
                     drawPath(
                         path = cursorPath,
-                        color = NeonCrimson.copy(alpha = 0.48f),
-                        style = Stroke(width = 5.5.dp.toPx(), join = StrokeJoin.Round)
+                        color = colorPreset.glowColor.copy(alpha = if (isPressed) 0.65f else 0.42f),
+                        style = Stroke(width = 5.2f * s, join = StrokeJoin.Round)
                     )
-                    // Pure white interior
+                    // Primary cursor body
                     drawPath(
                         path = cursorPath,
-                        color = NeonWhitePure
+                        color = colorPreset.fillColor
                     )
-                    // Sharp crimson-red neon border
+                    // Razor neon outline
                     drawPath(
                         path = cursorPath,
-                        color = NeonCrimsonBright,
-                        style = Stroke(width = 1.7.dp.toPx(), join = StrokeJoin.Round)
+                        color = colorPreset.strokeColor,
+                        style = Stroke(width = 1.6f * s, join = StrokeJoin.Round)
                     )
                 }
             }

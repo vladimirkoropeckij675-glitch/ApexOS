@@ -74,7 +74,12 @@ private fun ApexOsRoot(
             WindowsCursorContainer(
                 enabled = showCursor,
                 showTrackpad = uiState.lifecycleStage == OsLifecycleStage.DESKTOP && uiState.trackpadVisible,
-                onCloseTrackpad = viewModel::toggleTrackpad
+                onCloseTrackpad = viewModel::toggleTrackpad,
+                colorPreset = uiState.settings.cursorColorPreset,
+                cursorScale = uiState.settings.cursorScale,
+                cursorOffsetDp = uiState.settings.cursorOffsetDp,
+                trailEnabled = uiState.settings.cursorTrailEnabled,
+                onPointerDown = viewModel::playUiClickSound
             ) {
                 AnimatedContent(
                     targetState = uiState.lifecycleStage,

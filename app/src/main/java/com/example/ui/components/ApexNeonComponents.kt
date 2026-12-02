@@ -17,19 +17,27 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Calculate
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Computer
+import androidx.compose.material.icons.rounded.Dangerous
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Flight
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Grid3x3
+import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.ShoppingBag
 import androidx.compose.material.icons.rounded.SportsEsports
+import androidx.compose.material.icons.rounded.StickyNote2
+import androidx.compose.material.icons.rounded.Style
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
@@ -258,6 +266,14 @@ fun AnimatedNeonWallpaper(
 
     Box(modifier = modifier.fillMaxSize()) {
         when (preset) {
+            WallpaperPreset.APEX_WIDE_SILK -> {
+                Image(
+                    painter = painterResource(id = R.drawable.img_apex_wallpaper_wide_1796219287483),
+                    contentDescription = "ApexOS Crimson Ribbon widescreen wallpaper",
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+            }
             WallpaperPreset.OBSIDIAN_BLOOM -> {
                 Image(
                     painter = painterResource(id = R.drawable.img_apex_wallpaper_1796146294114),
@@ -418,9 +434,17 @@ fun appIconVector(appId: ApexAppId): ImageVector = when (appId) {
     ApexAppId.PAINT -> Icons.Rounded.Palette
     ApexAppId.TASK_MANAGER -> Icons.Rounded.Memory
     ApexAppId.SNAKE -> Icons.Rounded.SportsEsports
+    ApexAppId.GAME_2048 -> Icons.Rounded.GridView
+    ApexAppId.MINESWEEPER -> Icons.Rounded.Dangerous
+    ApexAppId.FLAPPY -> Icons.Rounded.Flight
+    ApexAppId.MEMORY -> Icons.Rounded.Style
     ApexAppId.MUSIC -> Icons.Rounded.GraphicEq
     ApexAppId.TICTACTOE -> Icons.Rounded.Grid3x3
     ApexAppId.CLOCK -> Icons.Rounded.Schedule
+    ApexAppId.CALENDAR -> Icons.Rounded.CalendarMonth
+    ApexAppId.CONVERTER -> Icons.Rounded.SwapHoriz
+    ApexAppId.STICKY_NOTES -> Icons.Rounded.StickyNote2
+    ApexAppId.VAULT -> Icons.Rounded.Lock
 }
 
 /**
@@ -436,7 +460,15 @@ fun ApexAppIconBadge(
 ) {
     val palette = LocalApexNeonPalette.current
     val useRedFill = when (appId) {
-        ApexAppId.APEX_STORE, ApexAppId.PYTHON, ApexAppId.TERMINAL, ApexAppId.BROWSER, ApexAppId.SNAKE, ApexAppId.MUSIC -> true
+        ApexAppId.APEX_STORE,
+        ApexAppId.PYTHON,
+        ApexAppId.TERMINAL,
+        ApexAppId.BROWSER,
+        ApexAppId.SNAKE,
+        ApexAppId.GAME_2048,
+        ApexAppId.FLAPPY,
+        ApexAppId.MUSIC,
+        ApexAppId.VAULT -> true
         else -> highlighted
     }
     val shape = RoundedCornerShape(12.dp)

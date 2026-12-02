@@ -4,11 +4,13 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.audio.ApexSoundEngine
 import com.example.data.ApexPreferencesRepository
 import com.example.data.RealFileSystemManager
 import com.example.model.ApexAppId
 import com.example.model.ApexSettingsState
 import com.example.model.ApexWindowState
+import com.example.model.CursorColorPreset
 import com.example.model.FsEntry
 import com.example.model.NotificationItem
 import com.example.model.OsLifecycleStage
@@ -17,6 +19,7 @@ import com.example.model.QuickSettingsState
 import com.example.model.SystemTelemetry
 import com.example.model.TerminalEntry
 import com.example.model.WallpaperPreset
+import com.example.model.WindowSnapMode
 import com.example.python.ApexPythonEngine
 import com.example.python.PythonRunResult
 import kotlinx.coroutines.Dispatchers
@@ -39,7 +42,7 @@ data class ApexOsUiState(
     val openWindows: List<ApexWindowState> = emptyList(),
     val activeOverlay: OverlayPanel = OverlayPanel.NONE,
     val searchQuery: String = "",
-    val installedOptionalApps: Set<ApexAppId> = setOf(ApexAppId.PAINT, ApexAppId.TASK_MANAGER),
+    val installedOptionalApps: Set<ApexAppId> = setOf(ApexAppId.PAINT, ApexAppId.TASK_MANAGER, ApexAppId.GAME_2048),
     val installingAppId: ApexAppId? = null,
     val installProgress: Float = 0f,
     // Real C:\ Filesystem State
@@ -97,7 +100,7 @@ private fun defaultNotifications(): List<NotificationItem> = listOf(
     NotificationItem(
         id = "notif_store",
         title = "ApexStore",
-        body = "Install games & apps directly to desktop",
+        body = "Games & tools ready to install",
         timestamp = "1m",
         appId = ApexAppId.APEX_STORE
     )
@@ -108,6 +111,7 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
     private val prefsRepo = ApexPreferencesRepository(application.applicationContext)
     val fs = RealFileSystemManager(application.applicationContext)
     private val pythonEngine = ApexPythonEngine()
+    val soundEngine = ApexSoundEngine()
 
     private val _uiState = MutableStateFlow(ApexOsUiState())
     val uiState: StateFlow<ApexOsUiState> = _uiState.asStateFlow()
@@ -196,11 +200,7 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
                     if (state.formattedTime == newTime && state.formattedDate == newDate && state.formattedShortDate == newShort) {
                         state
                     } else {
-                        state.copy(
-                            formattedTime = newTime,
-                            formattedDate = newDate,
-                            formattedShortDate = newShort
-                        )
+                        state.copy(formattedTime = newTime, formattedDate = newDate, formattedShortDate = newShort)
                     }
                 }
                 delay(1000L)
@@ -211,18 +211,19 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
     private fun startTelemetryTicker() {
         viewModelScope.launch {
             while (true) {
-                delay(1200L)
+                delay(1300L)
                 val current = _uiState.value
                 val shouldTick = current.lifecycleStage == OsLifecycleStage.DESKTOP &&
-                    current.openWindows.any { !it.isMinimized && (it.appId == ApexAppId.TASK_MANAGER || it.appId == ApexAppId.TERMINAL) }
+                    (current.settings.showDesktopWidget ||
+                        current.openWindows.any { !it.isMinimized && (it.appId == ApexAppId.TASK_MANAGER || it.appId == ApexAppId.TERMINAL) })
                 if (!shouldTick) continue
 
                 _uiState.update { state ->
                     val openCount = state.openWindows.count { !it.isMinimized }
-                    val targetCpu = (12 + openCount * 8 + Random.nextInt(-4, 8)).coerceIn(6, 94)
-                    val targetGpu = (16 + (if (state.quickSettings.neonMotionEnabled) 12 else 4) + openCount * 6 + Random.nextInt(-5, 7)).coerceIn(8, 95)
-                    val targetRam = (30 + openCount * 6 + Random.nextInt(-2, 3)).coerceIn(22, 88)
-                    val targetFps = if (state.settings.fastAnimations) 120 else (117 + Random.nextInt(0, 4))
+                    val targetCpu = (12 + openCount * 8 + Random.nextInt(-4, 7)).coerceIn(6, 94)
+                    val targetGpu = (15 + (if (state.quickSettings.neonMotionEnabled) 10 else 3) + openCount * 6 + Random.nextInt(-4, 7)).coerceIn(8, 95)
+                    val targetRam = (28 + openCount * 6 + Random.nextInt(-2, 3)).coerceIn(22, 88)
+                    val targetFps = if (state.settings.fastAnimations) 120 else (118 + Random.nextInt(0, 3))
 
                     state.copy(
                         telemetry = SystemTelemetry(
@@ -239,15 +240,20 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    private fun vol() = _uiState.value.quickSettings.soundVolume
+    private fun sfx() = _uiState.value.settings.soundEffectsEnabled
+
+    fun playUiClickSound() {
+        soundEngine.playClick(vol(), sfx())
+    }
+
     fun startBootSequence() {
         _uiState.update {
-            it.copy(
-                lifecycleStage = OsLifecycleStage.BOOTING,
-                activeOverlay = OverlayPanel.NONE
-            )
+            it.copy(lifecycleStage = OsLifecycleStage.BOOTING, activeOverlay = OverlayPanel.NONE)
         }
+        soundEngine.playStartupChime(vol(), sfx())
         viewModelScope.launch {
-            delay(2400L)
+            delay(2500L)
             _uiState.update { state ->
                 if (state.lifecycleStage == OsLifecycleStage.BOOTING) {
                     state.copy(lifecycleStage = OsLifecycleStage.LOCKED)
@@ -261,36 +267,28 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun signInToDesktop() {
+        soundEngine.playLoginChime(vol(), sfx())
         _uiState.update {
-            it.copy(
-                lifecycleStage = OsLifecycleStage.DESKTOP,
-                activeOverlay = OverlayPanel.NONE
-            )
+            it.copy(lifecycleStage = OsLifecycleStage.DESKTOP, activeOverlay = OverlayPanel.NONE)
         }
     }
 
     fun lockSystem() {
+        soundEngine.playWindowClose(vol(), sfx())
         _uiState.update {
-            it.copy(
-                lifecycleStage = OsLifecycleStage.LOCKED,
-                activeOverlay = OverlayPanel.NONE,
-                trackpadVisible = false
-            )
+            it.copy(lifecycleStage = OsLifecycleStage.LOCKED, activeOverlay = OverlayPanel.NONE, trackpadVisible = false)
         }
     }
 
     fun restartSystem() {
         _uiState.update {
-            it.copy(
-                activeOverlay = OverlayPanel.NONE,
-                openWindows = emptyList(),
-                trackpadVisible = false
-            )
+            it.copy(activeOverlay = OverlayPanel.NONE, openWindows = emptyList(), trackpadVisible = false)
         }
         startBootSequence()
     }
 
     fun shutDownSystem() {
+        soundEngine.playShutdownChime(vol(), sfx())
         _uiState.update {
             it.copy(
                 lifecycleStage = OsLifecycleStage.SHUTTING_DOWN,
@@ -300,7 +298,7 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
             )
         }
         viewModelScope.launch {
-            delay(1500L)
+            delay(1600L)
             _uiState.update { state ->
                 if (state.lifecycleStage == OsLifecycleStage.SHUTTING_DOWN) {
                     state.copy(lifecycleStage = OsLifecycleStage.POWERED_OFF)
@@ -310,6 +308,7 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun openApp(appId: ApexAppId) {
+        soundEngine.playWindowOpen(vol(), sfx())
         _uiState.update { state ->
             val existing = state.openWindows.firstOrNull { it.appId == appId }
             val nextZ = ++zCounter
@@ -318,16 +317,20 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
                     if (it.id == existing.id) it.copy(isMinimized = false, zIndex = nextZ) else it
                 }
             } else {
-                val stagger = (state.openWindows.size % 4) * 14f
+                val stagger = (state.openWindows.size % 4) * 26f
+                val defaultSnap = when (appId) {
+                    ApexAppId.BROWSER, ApexAppId.PYTHON -> WindowSnapMode.MAXIMIZED
+                    else -> WindowSnapMode.FLOATING
+                }
                 state.openWindows + ApexWindowState(
                     id = "win_${appId.name}_${System.currentTimeMillis()}",
                     appId = appId,
                     title = appId.title,
                     isMinimized = false,
-                    isMaximized = true,
+                    snapMode = defaultSnap,
                     zIndex = nextZ,
-                    offsetX = 12f + stagger,
-                    offsetY = 18f + stagger
+                    offsetX = 110f + stagger,
+                    offsetY = 12f + (state.openWindows.size % 3) * 18f
                 )
             }
             state.copy(openWindows = updatedWindows, activeOverlay = OverlayPanel.NONE)
@@ -357,6 +360,7 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun minimizeWindow(windowId: String) {
+        soundEngine.playClick(vol(), sfx())
         _uiState.update { state ->
             state.copy(
                 openWindows = state.openWindows.map {
@@ -367,17 +371,37 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun toggleMaximizeWindow(windowId: String) {
+        soundEngine.playClick(vol(), sfx())
         val nextZ = ++zCounter
         _uiState.update { state ->
             state.copy(
                 openWindows = state.openWindows.map {
-                    if (it.id == windowId) it.copy(isMaximized = !it.isMaximized, zIndex = nextZ) else it
+                    if (it.id == windowId) {
+                        val nextSnap = if (it.snapMode == WindowSnapMode.MAXIMIZED) WindowSnapMode.FLOATING else WindowSnapMode.MAXIMIZED
+                        it.copy(snapMode = nextSnap, zIndex = nextZ)
+                    } else it
+                }
+            )
+        }
+    }
+
+    fun setWindowSnap(windowId: String, snapMode: WindowSnapMode) {
+        soundEngine.playClick(vol(), sfx())
+        val nextZ = ++zCounter
+        _uiState.update { state ->
+            state.copy(
+                openWindows = state.openWindows.map {
+                    if (it.id == windowId) {
+                        val target = if (it.snapMode == snapMode) WindowSnapMode.FLOATING else snapMode
+                        it.copy(snapMode = target, zIndex = nextZ)
+                    } else it
                 }
             )
         }
     }
 
     fun closeWindow(windowId: String) {
+        soundEngine.playWindowClose(vol(), sfx())
         _uiState.update { state ->
             state.copy(openWindows = state.openWindows.filterNot { it.id == windowId })
         }
@@ -387,10 +411,10 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { state ->
             state.copy(
                 openWindows = state.openWindows.map {
-                    if (it.id == windowId && !it.isMaximized) {
+                    if (it.id == windowId && it.snapMode == WindowSnapMode.FLOATING) {
                         it.copy(
-                            offsetX = (it.offsetX + deltaX).coerceIn(-80f, 320f),
-                            offsetY = (it.offsetY + deltaY).coerceIn(0f, 440f)
+                            offsetX = (it.offsetX + deltaX).coerceIn(-120f, 920f),
+                            offsetY = (it.offsetY + deltaY).coerceIn(0f, 340f)
                         )
                     } else it
                 }
@@ -399,6 +423,7 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun toggleOverlay(panel: OverlayPanel) {
+        soundEngine.playClick(vol(), sfx())
         _uiState.update { state ->
             val next = if (state.activeOverlay == panel) OverlayPanel.NONE else panel
             state.copy(activeOverlay = next)
@@ -419,25 +444,23 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun toggleTrackpad() {
+        soundEngine.playClick(vol(), sfx())
         _uiState.update { it.copy(trackpadVisible = !it.trackpadVisible, activeOverlay = OverlayPanel.NONE) }
     }
 
-    // --- ApexStore Install / Uninstall ---
+    // --- ApexStore ---
     fun installStoreApp(appId: ApexAppId) {
         if (appId.isCoreApp || appId in _uiState.value.installedOptionalApps || _uiState.value.installingAppId != null) return
+        soundEngine.playClick(vol(), sfx())
         viewModelScope.launch {
             _uiState.update { it.copy(installingAppId = appId, installProgress = 0.1f) }
             for (step in 2..10) {
-                delay(95L)
+                delay(75L)
                 _uiState.update { it.copy(installProgress = step / 10f) }
             }
             val updated = _uiState.value.installedOptionalApps + appId
             _uiState.update {
-                it.copy(
-                    installedOptionalApps = updated,
-                    installingAppId = null,
-                    installProgress = 0f
-                )
+                it.copy(installedOptionalApps = updated, installingAppId = null, installProgress = 0f)
             }
             prefsRepo.setInstalledStoreApps(updated)
             pushNotification(appId.title, "Installed from ApexStore", appId)
@@ -446,6 +469,7 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
 
     fun uninstallStoreApp(appId: ApexAppId) {
         if (appId.isCoreApp) return
+        soundEngine.playWindowClose(vol(), sfx())
         val updated = _uiState.value.installedOptionalApps - appId
         _uiState.update { state ->
             state.copy(
@@ -453,27 +477,20 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
                 openWindows = state.openWindows.filterNot { it.appId == appId }
             )
         }
-        viewModelScope.launch {
-            prefsRepo.setInstalledStoreApps(updated)
-        }
+        viewModelScope.launch { prefsRepo.setInstalledStoreApps(updated) }
     }
 
-    // --- Real Filesystem Actions ---
-    fun navigateFs(relativePath: String) {
-        refreshFileSystem(relativePath.trim('/'))
-    }
+    // --- Real Filesystem ---
+    fun navigateFs(relativePath: String) = refreshFileSystem(relativePath.trim('/'))
 
     fun navigateFsUp() {
         val cur = _uiState.value.currentFsPath
         if (cur.isEmpty()) return
-        val parent = cur.substringBeforeLast('/', "")
-        refreshFileSystem(parent)
+        refreshFileSystem(cur.substringBeforeLast('/', ""))
     }
 
     fun createFsFolder(name: String) {
-        if (fs.createFolder(_uiState.value.currentFsPath, name)) {
-            refreshFileSystem()
-        }
+        if (fs.createFolder(_uiState.value.currentFsPath, name)) refreshFileSystem()
     }
 
     fun createFsFile(name: String, initialContent: String = "") {
@@ -488,22 +505,12 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
         if (relativePath.endsWith(".py", ignoreCase = true)) {
             val code = fs.readFileText(relativePath)
             _uiState.update {
-                it.copy(
-                    activePythonPath = relativePath,
-                    activePythonCode = code,
-                    pythonOutput = "",
-                    pythonError = null
-                )
+                it.copy(activePythonPath = relativePath, activePythonCode = code, pythonOutput = "", pythonError = null)
             }
             openApp(ApexAppId.PYTHON)
         } else {
             val text = fs.readFileText(relativePath)
-            _uiState.update {
-                it.copy(
-                    activeNotePath = relativePath,
-                    activeNoteContent = text
-                )
-            }
+            _uiState.update { it.copy(activeNotePath = relativePath, activeNoteContent = text) }
             openApp(ApexAppId.NOTEPAD)
         }
     }
@@ -525,15 +532,11 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun deleteFsEntry(relativePath: String) {
-        if (fs.moveToTrash(relativePath)) {
-            refreshFileSystem()
-        }
+        if (fs.moveToTrash(relativePath)) refreshFileSystem()
     }
 
     fun restoreTrashEntry(trashName: String) {
-        if (fs.restoreFromTrash(trashName)) {
-            refreshFileSystem()
-        }
+        if (fs.restoreFromTrash(trashName)) refreshFileSystem()
     }
 
     fun restoreAllTrash() {
@@ -552,9 +555,7 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
             val imported = fs.importFromUri(uri, targetFolder)
             withContext(Dispatchers.Main) {
                 refreshFileSystem()
-                if (imported != null) {
-                    pushNotification("Imported", imported, ApexAppId.THIS_PC)
-                }
+                if (imported != null) pushNotification("Imported", imported, ApexAppId.THIS_PC)
             }
         }
     }
@@ -563,23 +564,16 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch(Dispatchers.IO) {
             val ok = fs.exportToUri(relativePath, destUri)
             withContext(Dispatchers.Main) {
-                if (ok) {
-                    pushNotification("Exported", relativePath.substringAfterLast('/'), ApexAppId.THIS_PC)
-                }
+                if (ok) pushNotification("Exported", relativePath.substringAfterLast('/'), ApexAppId.THIS_PC)
             }
         }
     }
 
-    // --- Python IDE Actions ---
+    // --- Python IDE ---
     fun selectPythonFile(relativePath: String) {
         val code = fs.readFileText(relativePath)
         _uiState.update {
-            it.copy(
-                activePythonPath = relativePath,
-                activePythonCode = code,
-                pythonOutput = "",
-                pythonError = null
-            )
+            it.copy(activePythonPath = relativePath, activePythonCode = code, pythonOutput = "", pythonError = null)
         }
     }
 
@@ -628,12 +622,8 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
             val res = pythonEngine.evalInteractive(cmd)
             withContext(Dispatchers.Main) {
                 val added = mutableListOf(TerminalEntry(++replCounter, ">>> $cmd", isCommand = true))
-                if (res.output.isNotEmpty()) {
-                    res.output.lines().forEach { added.add(TerminalEntry(++replCounter, it)) }
-                }
-                if (res.error != null) {
-                    added.add(TerminalEntry(++replCounter, res.error, isError = true))
-                }
+                if (res.output.isNotEmpty()) res.output.lines().forEach { added.add(TerminalEntry(++replCounter, it)) }
+                if (res.error != null) added.add(TerminalEntry(++replCounter, res.error, isError = true))
                 _uiState.update { it.copy(pythonReplHistory = (it.pythonReplHistory + added).takeLast(80)) }
             }
         }
@@ -642,14 +632,12 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
     // --- Settings Actions ---
     fun setLightNeonMode(enabled: Boolean) {
         _uiState.update { state ->
-            val autoPreset = if (enabled && state.settings.wallpaperPreset == WallpaperPreset.OBSIDIAN_BLOOM) {
+            val autoPreset = if (enabled && !state.settings.wallpaperPreset.isLightBackdrop) {
                 WallpaperPreset.ARCTIC_WHITE_BLOOM
-            } else if (!enabled && state.settings.wallpaperPreset == WallpaperPreset.ARCTIC_WHITE_BLOOM) {
-                WallpaperPreset.OBSIDIAN_BLOOM
+            } else if (!enabled && state.settings.wallpaperPreset.isLightBackdrop) {
+                WallpaperPreset.APEX_WIDE_SILK
             } else state.settings.wallpaperPreset
-            state.copy(
-                settings = state.settings.copy(isLightNeonMode = enabled, wallpaperPreset = autoPreset)
-            )
+            state.copy(settings = state.settings.copy(isLightNeonMode = enabled, wallpaperPreset = autoPreset))
         }
         viewModelScope.launch {
             prefsRepo.setLightNeonMode(enabled)
@@ -659,12 +647,7 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
 
     fun setWallpaperPreset(preset: WallpaperPreset) {
         _uiState.update { state ->
-            state.copy(
-                settings = state.settings.copy(
-                    wallpaperPreset = preset,
-                    isLightNeonMode = preset.isLightBackdrop
-                )
-            )
+            state.copy(settings = state.settings.copy(wallpaperPreset = preset, isLightNeonMode = preset.isLightBackdrop))
         }
         viewModelScope.launch {
             prefsRepo.setWallpaperPreset(preset)
@@ -692,6 +675,46 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch { prefsRepo.setWindowsCursorEnabled(enabled) }
     }
 
+    fun setCursorColorPreset(preset: CursorColorPreset) {
+        _uiState.update { it.copy(settings = it.settings.copy(cursorColorPreset = preset)) }
+        viewModelScope.launch { prefsRepo.setCursorColorPreset(preset) }
+    }
+
+    fun setCursorScale(scale: Float) {
+        _uiState.update { it.copy(settings = it.settings.copy(cursorScale = scale)) }
+        viewModelScope.launch { prefsRepo.setCursorScale(scale) }
+    }
+
+    fun setCursorOffsetDp(offset: Float) {
+        _uiState.update { it.copy(settings = it.settings.copy(cursorOffsetDp = offset)) }
+        viewModelScope.launch { prefsRepo.setCursorOffsetDp(offset) }
+    }
+
+    fun setCursorTrailEnabled(enabled: Boolean) {
+        _uiState.update { it.copy(settings = it.settings.copy(cursorTrailEnabled = enabled)) }
+        viewModelScope.launch { prefsRepo.setCursorTrailEnabled(enabled) }
+    }
+
+    fun setSoundEffectsEnabled(enabled: Boolean) {
+        _uiState.update { it.copy(settings = it.settings.copy(soundEffectsEnabled = enabled)) }
+        viewModelScope.launch { prefsRepo.setSoundEffectsEnabled(enabled) }
+        if (enabled) soundEngine.playNotification(vol(), true)
+    }
+
+    fun setShowDesktopWidget(enabled: Boolean) {
+        _uiState.update { it.copy(settings = it.settings.copy(showDesktopWidget = enabled)) }
+        viewModelScope.launch { prefsRepo.setShowDesktopWidget(enabled) }
+    }
+
+    fun setCompactIcons(enabled: Boolean) {
+        _uiState.update { it.copy(settings = it.settings.copy(compactIcons = enabled)) }
+        viewModelScope.launch { prefsRepo.setCompactIcons(enabled) }
+    }
+
+    fun previewStartupSound() {
+        soundEngine.playStartupChime(vol().coerceAtLeast(0.5f), true)
+    }
+
     // --- Quick Settings ---
     fun toggleWifi() {
         _uiState.update {
@@ -700,9 +723,7 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun toggleBluetooth() {
-        _uiState.update {
-            it.copy(quickSettings = it.quickSettings.copy(bluetoothEnabled = !it.quickSettings.bluetoothEnabled))
-        }
+        _uiState.update { it.copy(quickSettings = it.quickSettings.copy(bluetoothEnabled = !it.quickSettings.bluetoothEnabled)) }
     }
 
     fun toggleNeonMotion() {
@@ -712,9 +733,7 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun toggleNightLight() {
-        _uiState.update {
-            it.copy(quickSettings = it.quickSettings.copy(nightLightEnabled = !it.quickSettings.nightLightEnabled))
-        }
+        _uiState.update { it.copy(quickSettings = it.quickSettings.copy(nightLightEnabled = !it.quickSettings.nightLightEnabled)) }
     }
 
     fun toggleAirplaneMode() {
@@ -745,6 +764,7 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun pushNotification(title: String, body: String, appId: ApexAppId) {
+        soundEngine.playNotification(vol(), sfx())
         val item = NotificationItem(
             id = "notif_${System.currentTimeMillis()}",
             title = title,
@@ -759,7 +779,7 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(browserUrl = url) }
     }
 
-    // --- Real Shell Terminal connected to C:\ Disk & Python ---
+    // --- Terminal ---
     fun executeTerminalCommand(rawCommand: String) {
         val cmd = rawCommand.trim()
         if (cmd.isEmpty()) return
@@ -784,24 +804,21 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
                 out.add(TerminalEntry(++terminalCounter, "Commands:", isAccent = true))
                 out.add(TerminalEntry(++terminalCounter, "  ls / dir            List files in current folder"))
                 out.add(TerminalEntry(++terminalCounter, "  cd <dir>            Change folder (cd .. to go up)"))
-                out.add(TerminalEntry(++terminalCounter, "  mkdir <name>        Create real folder on C:"))
+                out.add(TerminalEntry(++terminalCounter, "  mkdir <name>        Create folder on C:"))
                 out.add(TerminalEntry(++terminalCounter, "  cat <file>          Read file content"))
-                out.add(TerminalEntry(++terminalCounter, "  python <file.py>    Run Python script from disk"))
+                out.add(TerminalEntry(++terminalCounter, "  python <file.py>    Run Python script"))
                 out.add(TerminalEntry(++terminalCounter, "  py <expr>           Evaluate Python expression"))
-                out.add(TerminalEntry(++terminalCounter, "  neofetch / author   System & ApexMods info"))
-                out.add(TerminalEntry(++terminalCounter, "  theme light|dark    Switch desktop theme"))
+                out.add(TerminalEntry(++terminalCounter, "  neofetch / author   System info"))
+                out.add(TerminalEntry(++terminalCounter, "  theme light|dark    Switch theme"))
                 out.add(TerminalEntry(++terminalCounter, "  open <app>          Launch app"))
                 out.add(TerminalEntry(++terminalCounter, "  clear / lock / reboot"))
             }
             "ls", "dir" -> {
                 val entries = fs.listDirectory(_uiState.value.terminalCwd)
-                if (entries.isEmpty()) {
-                    out.add(TerminalEntry(++terminalCounter, "(empty)"))
-                } else {
-                    entries.forEach { e ->
-                        val tag = if (e.isDirectory) "<DIR>" else e.sizeLabel.padStart(7)
-                        out.add(TerminalEntry(++terminalCounter, "  $tag  ${e.name}"))
-                    }
+                if (entries.isEmpty()) out.add(TerminalEntry(++terminalCounter, "(empty)"))
+                else entries.forEach { e ->
+                    val tag = if (e.isDirectory) "<DIR>" else e.sizeLabel.padStart(7)
+                    out.add(TerminalEntry(++terminalCounter, "  $tag  ${e.name}"))
                 }
             }
             "cd" -> {
@@ -812,30 +829,21 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
                     else -> if (cur.isEmpty()) arg.trim('/') else "$cur/${arg.trim('/')}"
                 }
                 val file = fs.getRealFile(next)
-                if (file != null && file.exists() && file.isDirectory) {
-                    _uiState.update { it.copy(terminalCwd = next) }
-                } else {
-                    out.add(TerminalEntry(++terminalCounter, "Directory not found: $arg", isError = true))
-                }
+                if (file != null && file.exists() && file.isDirectory) _uiState.update { it.copy(terminalCwd = next) }
+                else out.add(TerminalEntry(++terminalCounter, "Directory not found: $arg", isError = true))
             }
             "mkdir" -> {
-                if (arg.isBlank()) {
-                    out.add(TerminalEntry(++terminalCounter, "Usage: mkdir <folder>", isError = true))
-                } else if (fs.createFolder(_uiState.value.terminalCwd, arg)) {
+                if (arg.isBlank()) out.add(TerminalEntry(++terminalCounter, "Usage: mkdir <folder>", isError = true))
+                else if (fs.createFolder(_uiState.value.terminalCwd, arg)) {
                     refreshFileSystem()
                     out.add(TerminalEntry(++terminalCounter, "Created $arg", isAccent = true))
-                } else {
-                    out.add(TerminalEntry(++terminalCounter, "Failed to create $arg", isError = true))
-                }
+                } else out.add(TerminalEntry(++terminalCounter, "Failed to create $arg", isError = true))
             }
             "cat", "type" -> {
                 val rel = resolveTerminalPath(arg)
                 val text = fs.readFileText(rel)
-                if (text.isEmpty() && fs.getRealFile(rel)?.exists() != true) {
-                    out.add(TerminalEntry(++terminalCounter, "File not found: $arg", isError = true))
-                } else {
-                    text.lines().take(30).forEach { out.add(TerminalEntry(++terminalCounter, it)) }
-                }
+                if (text.isEmpty() && fs.getRealFile(rel)?.exists() != true) out.add(TerminalEntry(++terminalCounter, "File not found: $arg", isError = true))
+                else text.lines().take(30).forEach { out.add(TerminalEntry(++terminalCounter, it)) }
             }
             "python", "python3" -> {
                 if (arg.isBlank()) {
@@ -844,9 +852,8 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
                 } else {
                     val rel = resolveTerminalPath(arg)
                     val code = fs.readFileText(rel)
-                    if (code.isEmpty() && fs.getRealFile(rel)?.exists() != true) {
-                        out.add(TerminalEntry(++terminalCounter, "python: can't open file '$arg'", isError = true))
-                    } else {
+                    if (code.isEmpty() && fs.getRealFile(rel)?.exists() != true) out.add(TerminalEntry(++terminalCounter, "python: can't open '$arg'", isError = true))
+                    else {
                         val res = pythonEngine.execute(code, resetState = true)
                         if (res.output.isNotEmpty()) res.output.lines().forEach { out.add(TerminalEntry(++terminalCounter, it)) }
                         if (res.error != null) out.add(TerminalEntry(++terminalCounter, res.error, isError = true))
@@ -866,26 +873,16 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
                 out.add(TerminalEntry(++terminalCounter, " /_/  \\_\\   CPU: ${t.cpuUsage}% | GPU: ${t.gpuUsage}% | ${t.fps} FPS"))
             }
             "theme" -> when (arg.lowercase(Locale.US)) {
-                "light", "white" -> {
-                    setLightNeonMode(true)
-                    out.add(TerminalEntry(++terminalCounter, "Theme: Arctic White", isAccent = true))
-                }
-                "dark" -> {
-                    setLightNeonMode(false)
-                    out.add(TerminalEntry(++terminalCounter, "Theme: Crimson Dark", isAccent = true))
-                }
+                "light", "white" -> { setLightNeonMode(true); out.add(TerminalEntry(++terminalCounter, "Theme: White", isAccent = true)) }
+                "dark" -> { setLightNeonMode(false); out.add(TerminalEntry(++terminalCounter, "Theme: Dark", isAccent = true)) }
                 else -> out.add(TerminalEntry(++terminalCounter, "Usage: theme light | dark", isError = true))
             }
             "open" -> {
                 val target = ApexAppId.entries.firstOrNull {
                     it.title.equals(arg, true) || it.shortLabel.equals(arg, true) || it.name.equals(arg, true)
                 }
-                if (target != null) {
-                    openApp(target)
-                    out.add(TerminalEntry(++terminalCounter, "Launched ${target.title}", isAccent = true))
-                } else {
-                    out.add(TerminalEntry(++terminalCounter, "App not found: $arg", isError = true))
-                }
+                if (target != null) { openApp(target); out.add(TerminalEntry(++terminalCounter, "Launched ${target.title}", isAccent = true)) }
+                else out.add(TerminalEntry(++terminalCounter, "App not found: $arg", isError = true))
             }
             "lock" -> lockSystem()
             "reboot", "restart" -> restartSystem()

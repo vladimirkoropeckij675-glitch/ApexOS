@@ -288,59 +288,60 @@ fun CalculatorApp() {
         )
     }
 
-    Column(
+    Row(
         modifier = Modifier
             .fillMaxSize()
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .padding(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // Neon Display Panel
+        // Neon Display Panel on Left
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
+                .weight(0.75f)
+                .fillMaxSize()
+                .clip(RoundedCornerShape(14.dp))
                 .background(palette.cardSurface)
-                .border(1.2.dp, palette.neonWhiteBorder.copy(alpha = 0.55f), RoundedCornerShape(18.dp))
-                .padding(horizontal = 18.dp, vertical = 16.dp),
-            horizontalAlignment = Alignment.End
+                .border(1.2.dp, palette.neonWhiteBorder.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+                .padding(horizontal = 14.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = expression.ifEmpty { "Standard • Neon" },
+                text = expression.ifEmpty { "Standard" },
                 style = MaterialTheme.typography.bodySmall,
                 color = NeonCrimsonBright,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = display,
                 fontFamily = OrbitronFontFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 36.sp,
+                fontSize = 30.sp,
                 color = palette.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
 
-        // Keypad
+        // Keypad on Right
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .weight(1.25f)
+                .fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             rows.forEach { row ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     row.forEach { key ->
                         val isEquals = key == "="
                         val isOperator = key in listOf("÷", "×", "-", "+", "%", "C", "⌫")
-                        val shape = RoundedCornerShape(14.dp)
+                        val shape = RoundedCornerShape(10.dp)
 
                         Box(
                             modifier = Modifier
@@ -373,7 +374,7 @@ fun CalculatorApp() {
                                 text = key,
                                 fontFamily = if (isEquals || isOperator) OrbitronFontFamily else MaterialTheme.typography.titleLarge.fontFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 20.sp,
+                                fontSize = 16.sp,
                                 color = when {
                                     isEquals -> NeonWhitePure
                                     isOperator -> NeonCrimsonBright

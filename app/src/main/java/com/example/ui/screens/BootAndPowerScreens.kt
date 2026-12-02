@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -10,6 +11,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -46,6 +48,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -65,72 +68,112 @@ import com.example.ui.theme.OrbitronFontFamily
 fun BootScreen(
     onSkipBoot: () -> Unit
 ) {
-    val emblemScale = remember { Animatable(0.6f) }
+    val emblemScale = remember { Animatable(0.45f) }
+    val shockwave = remember { Animatable(0f) }
     var showBranding by remember { mutableStateOf(false) }
 
+    val ambientTransition = rememberInfiniteTransition(label = "boot_ambient")
+    val ringPhase by ambientTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "ring_phase"
+    )
+
     LaunchedEffect(Unit) {
-        emblemScale.animateTo(1f, animationSpec = tween(700, easing = FastOutSlowInEasing))
+        emblemScale.animateTo(1f, animationSpec = tween(680, easing = FastOutSlowInEasing))
         showBranding = true
+        shockwave.animateTo(1f, animationSpec = tween(1100, easing = FastOutSlowInEasing))
     }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(ObsidianVoid)
-            .drawBehind {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(NeonCrimson.copy(alpha = 0.24f), Color.Transparent),
-                        center = Offset(size.width / 2f, size.height * 0.44f),
-                        radius = size.minDimension * 0.68f
-                    ),
-                    radius = size.minDimension * 0.68f,
-                    center = Offset(size.width / 2f, size.height * 0.44f)
-                )
-            }
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = onSkipBoot
             )
             .safeDrawingPadding()
-            .padding(24.dp)
             .testTag("boot_screen"),
         contentAlignment = Alignment.Center
     ) {
+        // Animated expanding crimson & white neon shockwave rings
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val center = Offset(size.width / 2f, size.height * 0.45f)
+            val maxR = size.maxDimension * 0.55f
+
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(NeonCrimson.copy(alpha = 0.28f), Color.Transparent),
+                    center = center,
+                    radius = maxR * 0.72f
+                ),
+                radius = maxR * 0.72f,
+                center = center
+            )
+
+            // Startup shockwave ring
+            if (shockwave.value in 0.01f..0.99f) {
+                val r = maxR * (0.14f + shockwave.value * 0.78f)
+                val alpha = (1f - shockwave.value) * 0.75f
+                drawCircle(
+                    color = NeonCrimsonBright.copy(alpha = alpha),
+                    radius = r,
+                    center = center,
+                    style = Stroke(width = 3.5.dp.toPx())
+                )
+            }
+
+            // Continuous soft pulse ripple
+            val pulseR = maxR * (0.16f + ringPhase * 0.45f)
+            drawCircle(
+                color = NeonWhitePure.copy(alpha = (1f - ringPhase) * 0.22f),
+                radius = pulseR,
+                center = center,
+                style = Stroke(width = 1.6.dp.toPx())
+            )
+        }
+
+        // Compact Landscape-Balanced Boot Centerpiece
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier.padding(16.dp)
         ) {
             ApexOsEmblem(
                 modifier = Modifier
-                    .size(132.dp)
+                    .size(96.dp)
                     .scale(emblemScale.value),
                 animated = true,
                 progress = emblemScale.value
             )
 
-            Spacer(modifier = Modifier.height(26.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
             AnimatedVisibility(
                 visible = showBranding,
-                enter = fadeIn(tween(450)) + slideInVertically(tween(450)) { it / 3 }
+                enter = fadeIn(tween(420)) + slideInVertically(tween(420)) { it / 3 }
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         text = stringResource(R.string.os_name),
                         fontFamily = OrbitronFontFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 36.sp,
+                        fontSize = 30.sp,
                         letterSpacing = 4.sp,
                         color = NeonWhitePure
                     )
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
 
                     Box(
                         modifier = Modifier
-                            .width(104.dp)
+                            .width(116.dp)
                             .height(2.dp)
                             .background(
                                 Brush.horizontalGradient(
@@ -139,20 +182,20 @@ fun BootScreen(
                             )
                     )
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
                     Row(
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
                             .background(Color(0xFF161018))
                             .border(1.dp, NeonCrimsonBright.copy(alpha = 0.7f), RoundedCornerShape(50))
-                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(18.dp)
+                                .size(16.dp)
                                 .clip(CircleShape)
                                 .background(NeonCrimson),
                             contentAlignment = Alignment.Center
@@ -161,13 +204,13 @@ fun BootScreen(
                                 imageVector = Icons.Rounded.PlayArrow,
                                 contentDescription = "YouTube",
                                 tint = NeonWhitePure,
-                                modifier = Modifier.size(12.dp)
+                                modifier = Modifier.size(11.dp)
                             )
                         }
                         Text(
                             text = "by ApexMods",
                             fontFamily = OrbitronFontFamily,
-                            fontSize = 11.sp,
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
                             letterSpacing = 1.2.sp,
                             color = NeonWhiteFrost
@@ -176,9 +219,9 @@ fun BootScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(48.dp))
+            Spacer(modifier = Modifier.height(22.dp))
 
-            NeonLoadingSpinner(modifier = Modifier.size(42.dp))
+            NeonLoadingSpinner(modifier = Modifier.size(34.dp))
         }
     }
 }
@@ -209,13 +252,13 @@ fun ShutdownScreen(
         if (!isPoweredOff) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(18.dp)
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                NeonLoadingSpinner(modifier = Modifier.size(50.dp))
+                NeonLoadingSpinner(modifier = Modifier.size(44.dp))
                 Text(
                     text = "Shutting down",
                     fontFamily = OrbitronFontFamily,
-                    fontSize = 16.sp,
+                    fontSize = 15.sp,
                     color = NeonWhitePure,
                     letterSpacing = 1.2.sp
                 )
@@ -223,11 +266,11 @@ fun ShutdownScreen(
         } else {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(86.dp)
+                        .size(78.dp)
                         .drawBehind {
                             drawCircle(
                                 brush = Brush.radialGradient(
@@ -247,7 +290,7 @@ fun ShutdownScreen(
                         imageVector = Icons.Rounded.PowerSettingsNew,
                         contentDescription = stringResource(R.string.power_wake),
                         tint = NeonWhitePure,
-                        modifier = Modifier.size(38.dp)
+                        modifier = Modifier.size(34.dp)
                     )
                 }
 
@@ -255,7 +298,7 @@ fun ShutdownScreen(
                     text = "ApexOS",
                     fontFamily = OrbitronFontFamily,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 15.sp,
+                    fontSize = 14.sp,
                     letterSpacing = 1.8.sp,
                     color = NeonWhitePure
                 )
