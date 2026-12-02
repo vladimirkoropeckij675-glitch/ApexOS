@@ -65,7 +65,7 @@ fun TerminalApp(
     var input by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
     val quickCommands = remember {
-        listOf("neofetch", "author", "sysinfo", "dir", "theme light", "theme dark", "help", "clear")
+        listOf("ls", "python Python/hello.py", "py 2**16", "neofetch", "theme light", "theme dark", "help", "clear")
     }
 
     LaunchedEffect(entries.size) {
@@ -78,10 +78,9 @@ fun TerminalApp(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xFF07070C))
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // Quick Command Chips
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -95,28 +94,22 @@ fun TerminalApp(
                         .background(Color(0xFF17131D))
                         .border(1.dp, NeonCrimsonBright.copy(alpha = 0.55f), RoundedCornerShape(50))
                         .clickable { onExecuteCommand(cmd) }
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
                 ) {
-                    Text(
-                        text = cmd,
-                        fontFamily = JetBrainsMonoFontFamily,
-                        fontSize = 11.sp,
-                        color = NeonWhiteFrost
-                    )
+                    Text(cmd, fontFamily = JetBrainsMonoFontFamily, fontSize = 11.sp, color = NeonWhiteFrost)
                 }
             }
         }
 
-        // Terminal Output Log
         LazyColumn(
             state = listState,
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .clip(RoundedCornerShape(14.dp))
+                .clip(RoundedCornerShape(12.dp))
                 .background(Color(0xFF0A0A11))
-                .border(1.dp, Color(0x33FF1744), RoundedCornerShape(14.dp))
-                .padding(12.dp),
+                .border(1.dp, Color(0x33FF1744), RoundedCornerShape(12.dp))
+                .padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             items(entries, key = { it.id }) { line ->
@@ -137,7 +130,6 @@ fun TerminalApp(
             }
         }
 
-        // Command Input Row
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -148,7 +140,7 @@ fun TerminalApp(
                 onValueChange = { input = it },
                 placeholder = {
                     Text(
-                        text = "PS C:\\Users\\ApexMods> enter command...",
+                        text = "C:\\> command...",
                         fontFamily = JetBrainsMonoFontFamily,
                         fontSize = 12.sp,
                         color = Color(0x88FFFFFF)

@@ -1,26 +1,32 @@
 package com.example.viewmodel
 
 import android.app.Application
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.ApexPreferencesRepository
+import com.example.data.RealFileSystemManager
 import com.example.model.ApexAppId
 import com.example.model.ApexSettingsState
 import com.example.model.ApexWindowState
+import com.example.model.FsEntry
 import com.example.model.NotificationItem
 import com.example.model.OsLifecycleStage
 import com.example.model.OverlayPanel
 import com.example.model.QuickSettingsState
 import com.example.model.SystemTelemetry
 import com.example.model.TerminalEntry
-import com.example.model.VirtualFile
 import com.example.model.WallpaperPreset
+import com.example.python.ApexPythonEngine
+import com.example.python.PythonRunResult
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -33,163 +39,130 @@ data class ApexOsUiState(
     val openWindows: List<ApexWindowState> = emptyList(),
     val activeOverlay: OverlayPanel = OverlayPanel.NONE,
     val searchQuery: String = "",
-    val files: List<VirtualFile> = defaultVirtualFiles(),
-    val activeNoteFileId: String = "file_welcome",
+    val installedOptionalApps: Set<ApexAppId> = setOf(ApexAppId.PAINT, ApexAppId.TASK_MANAGER),
+    val installingAppId: ApexAppId? = null,
+    val installProgress: Float = 0f,
+    // Real C:\ Filesystem State
+    val currentFsPath: String = "",
+    val currentDirEntries: List<FsEntry> = emptyList(),
+    val allDiskFiles: List<FsEntry> = emptyList(),
+    val trashEntries: List<FsEntry> = emptyList(),
+    val usedStorageBytes: Long = 0L,
+    val activeNotePath: String = "Desktop/Welcome.txt",
+    val activeNoteContent: String = "",
+    // Python IDE State
+    val activePythonPath: String = "Python/hello.py",
+    val activePythonCode: String = "",
+    val pythonOutput: String = "",
+    val pythonError: String? = null,
+    val pythonElapsedMs: Long = 0L,
+    val pythonReplHistory: List<TerminalEntry> = listOf(
+        TerminalEntry(1L, "Python 3.12 (ApexOS)", isAccent = true)
+    ),
+    // Terminal & System
+    val terminalCwd: String = "",
     val terminalEntries: List<TerminalEntry> = defaultTerminalEntries(),
     val notifications: List<NotificationItem> = defaultNotifications(),
     val telemetry: SystemTelemetry = SystemTelemetry(),
     val formattedTime: String = "",
     val formattedDate: String = "",
     val formattedShortDate: String = "",
-    val browserUrl: String = "apex://home",
-    val isSubscribedToApexMods: Boolean = false,
+    val browserUrl: String = "https://www.google.com",
+    val trackpadVisible: Boolean = false,
     val desktopRefreshPulse: Int = 0
 ) {
     val activeWindowId: String?
         get() = openWindows.filter { !it.isMinimized }.maxByOrNull { it.zIndex }?.id
 
-    val activeFiles: List<VirtualFile>
-        get() = files.filter { !it.isDeleted }
+    val installedApps: List<ApexAppId>
+        get() = ApexAppId.entries.filter { it.isCoreApp || it in installedOptionalApps }
 
-    val deletedFiles: List<VirtualFile>
-        get() = files.filter { it.isDeleted }
+    val pythonFiles: List<FsEntry>
+        get() = allDiskFiles.filter { it.name.endsWith(".py", ignoreCase = true) }
 }
 
-private fun defaultVirtualFiles(): List<VirtualFile> = listOf(
-    VirtualFile(
-        id = "file_welcome",
-        name = "Welcome_ApexOS.txt",
-        folder = "Desktop",
-        sizeLabel = "2.4 KB",
-        modifiedDate = "Today",
-        content = """
-            ==========================================
-              APEXOS 11 PRO • WHITE & RED NEON EDITION
-              Created by ApexMods (YouTube)
-            ==========================================
-
-            Welcome to ApexOS!
-
-            Explore the Windows 11 Neon Experience:
-            • Open Start Menu from the centered glowing Apex emblem.
-            • Drag, minimize, maximize, or close multiple floating apps.
-            • Run real shell commands inside ApexTerm (try 'neofetch' or 'author').
-            • Customize Light Arctic White or Obsidian Neon themes in Settings.
-            • Watch live CPU & GPU neon waveforms inside Task Manager.
-            • Sketch with glowing crimson & white brushes inside Neon Studio.
-
-            Subscribe to ApexMods on YouTube for more custom OS concepts!
-        """.trimIndent()
-    ),
-    VirtualFile(
-        id = "file_changelog",
-        name = "ApexMods_Changelog.txt",
-        folder = "Documents",
-        sizeLabel = "1.8 KB",
-        modifiedDate = "Today",
-        content = """
-            ApexOS Build 26100.APEX-NEON
-            Author: ApexMods (YouTube Creator)
-
-            [v11.4 Neon Release Highlights]
-            + White & Crimson Laser Neon Fluent UI Engine
-            + Dynamic Animated Bloom Wallpapers (Obsidian & Arctic White)
-            + Spring-Physics Start Menu, Quick Settings & Window Manager
-            + Built-in ApexTerm, Apex Notes, Calculator, Task Manager, ApexEdge & Neon Studio
-            + Zero-latency Lock Screen & Cinematic Boot Sequence
-        """.trimIndent()
-    ),
-    VirtualFile(
-        id = "file_specs",
-        name = "Neon_Kernel_Specs.sys",
-        folder = "ApexMods",
-        sizeLabel = "4.1 KB",
-        modifiedDate = "Yesterday",
-        content = """
-            KERNEL: ApexNT 11.4.26100-neon
-            AUTHOR: ApexMods YouTube Official
-            COMPOSITOR: Fluent Acrylic Neon DX12
-            THEME ENGINE: Dual-Polarity White/Red Laser
-            FRAME PACING: 120Hz Adaptive Spring Motion
-            SECURITY: ApexGuard Sandbox Active
-        """.trimIndent()
-    ),
-    VirtualFile(
-        id = "file_yt",
-        name = "ApexMods_YouTube.url",
-        folder = "ApexMods",
-        sizeLabel = "512 B",
-        modifiedDate = "Today",
-        content = """
-            [InternetShortcut]
-            Channel=ApexMods
-            Platform=YouTube
-            URL=https://youtube.com/@ApexMods
-            Focus=Custom OS Concepts, Windows 11 Mods, Neon UI Themes
-        """.trimIndent()
-    ),
-    VirtualFile(
-        id = "file_old_theme",
-        name = "Legacy_Blue_Theme.bak",
-        folder = "Documents",
-        sizeLabel = "860 B",
-        modifiedDate = "3 days ago",
-        content = "Archived standard blue theme replaced by ApexOS White & Red Neon Edition.",
-        isDeleted = true
-    )
-)
-
 private fun defaultTerminalEntries(): List<TerminalEntry> = listOf(
-    TerminalEntry(1L, "ApexOS Terminal [Version 11.4.26100-NEON]", isAccent = true),
-    TerminalEntry(2L, "(c) ApexMods Studio. Official YouTube Creator Build."),
-    TerminalEntry(3L, "Type 'help' to list commands, or try 'neofetch', 'author', 'theme light'."),
-    TerminalEntry(4L, "")
+    TerminalEntry(1L, "ApexOS [Version 11.4] • by ApexMods", isAccent = true),
+    TerminalEntry(2L, "Type 'help', 'ls', 'python Python/hello.py', or 'neofetch'.")
 )
 
 private fun defaultNotifications(): List<NotificationItem> = listOf(
     NotificationItem(
         id = "notif_welcome",
-        title = "Welcome to ApexOS 11",
-        body = "White & Red Neon Edition crafted by ApexMods is ready.",
-        timestamp = "Just now",
+        title = "ApexOS",
+        body = "Created by ApexMods • YouTube",
+        timestamp = "Now",
         appId = ApexAppId.SETTINGS
     ),
     NotificationItem(
-        id = "notif_creator",
-        title = "ApexMods YouTube",
-        body = "Open ApexEdge Browser to preview the ApexMods Creator Hub.",
-        timestamp = "1m ago",
-        appId = ApexAppId.BROWSER
-    ),
-    NotificationItem(
-        id = "notif_perf",
-        title = "Neon Compositor Active",
-        body = "120 FPS fluid animation engine running smoothly.",
-        timestamp = "2m ago",
-        appId = ApexAppId.TASK_MANAGER
+        id = "notif_store",
+        title = "ApexStore",
+        body = "Install games & apps directly to desktop",
+        timestamp = "1m",
+        appId = ApexAppId.APEX_STORE
     )
 )
 
 class ApexOsViewModel(application: Application) : AndroidViewModel(application) {
 
     private val prefsRepo = ApexPreferencesRepository(application.applicationContext)
+    val fs = RealFileSystemManager(application.applicationContext)
+    private val pythonEngine = ApexPythonEngine()
+
     private val _uiState = MutableStateFlow(ApexOsUiState())
     val uiState: StateFlow<ApexOsUiState> = _uiState.asStateFlow()
 
     private var zCounter = 10
     private var terminalCounter = 100L
+    private var replCounter = 10L
 
     init {
+        refreshFileSystem()
+        loadInitialNoteAndPython()
         observePreferences()
         startClockTicker()
         startTelemetryTicker()
         startBootSequence()
     }
 
+    private fun loadInitialNoteAndPython() {
+        val welcomeText = fs.readFileText("Desktop/Welcome.txt")
+        val pyCode = fs.readFileText("Python/hello.py")
+        _uiState.update {
+            it.copy(
+                activeNotePath = "Desktop/Welcome.txt",
+                activeNoteContent = welcomeText,
+                activePythonPath = "Python/hello.py",
+                activePythonCode = pyCode
+            )
+        }
+    }
+
+    fun refreshFileSystem(path: String = _uiState.value.currentFsPath) {
+        val entries = fs.listDirectory(path)
+        val allFiles = fs.listAllFilesFlat()
+        val trash = fs.listTrash()
+        val used = fs.getUsedBytes()
+        _uiState.update {
+            it.copy(
+                currentFsPath = path,
+                currentDirEntries = entries,
+                allDiskFiles = allFiles,
+                trashEntries = trash,
+                usedStorageBytes = used
+            )
+        }
+    }
+
     private fun observePreferences() {
         viewModelScope.launch {
             prefsRepo.settingsFlow.collect { saved ->
                 _uiState.update { it.copy(settings = saved) }
+            }
+        }
+        viewModelScope.launch {
+            prefsRepo.installedStoreAppsFlow.collect { installed ->
+                _uiState.update { it.copy(installedOptionalApps = installed) }
             }
         }
         viewModelScope.launch {
@@ -246,13 +219,10 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
 
                 _uiState.update { state ->
                     val openCount = state.openWindows.count { !it.isMinimized }
-                    val targetCpu = (14 + openCount * 9 + Random.nextInt(-5, 9)).coerceIn(8, 94)
-                    val targetGpu = (18 + (if (state.quickSettings.neonMotionEnabled) 14 else 4) + openCount * 6 + Random.nextInt(-6, 8)).coerceIn(9, 96)
-                    val targetRam = (32 + openCount * 7 + Random.nextInt(-2, 3)).coerceIn(24, 89)
-                    val targetFps = if (state.settings.fastAnimations) 120 else (116 + Random.nextInt(0, 5))
-
-                    val newCpuHist = (state.telemetry.cpuHistory.drop(1) + (targetCpu / 100f))
-                    val newGpuHist = (state.telemetry.gpuHistory.drop(1) + (targetGpu / 100f))
+                    val targetCpu = (12 + openCount * 8 + Random.nextInt(-4, 8)).coerceIn(6, 94)
+                    val targetGpu = (16 + (if (state.quickSettings.neonMotionEnabled) 12 else 4) + openCount * 6 + Random.nextInt(-5, 7)).coerceIn(8, 95)
+                    val targetRam = (30 + openCount * 6 + Random.nextInt(-2, 3)).coerceIn(22, 88)
+                    val targetFps = if (state.settings.fastAnimations) 120 else (117 + Random.nextInt(0, 4))
 
                     state.copy(
                         telemetry = SystemTelemetry(
@@ -260,8 +230,8 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
                             ramUsagePercent = targetRam,
                             gpuUsage = targetGpu,
                             fps = targetFps,
-                            cpuHistory = newCpuHist,
-                            gpuHistory = newGpuHist
+                            cpuHistory = state.telemetry.cpuHistory.drop(1) + (targetCpu / 100f),
+                            gpuHistory = state.telemetry.gpuHistory.drop(1) + (targetGpu / 100f)
                         )
                     )
                 }
@@ -277,7 +247,7 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
             )
         }
         viewModelScope.launch {
-            delay(3100L)
+            delay(2400L)
             _uiState.update { state ->
                 if (state.lifecycleStage == OsLifecycleStage.BOOTING) {
                     state.copy(lifecycleStage = OsLifecycleStage.LOCKED)
@@ -303,7 +273,8 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update {
             it.copy(
                 lifecycleStage = OsLifecycleStage.LOCKED,
-                activeOverlay = OverlayPanel.NONE
+                activeOverlay = OverlayPanel.NONE,
+                trackpadVisible = false
             )
         }
     }
@@ -312,7 +283,8 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update {
             it.copy(
                 activeOverlay = OverlayPanel.NONE,
-                openWindows = emptyList()
+                openWindows = emptyList(),
+                trackpadVisible = false
             )
         }
         startBootSequence()
@@ -323,11 +295,12 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
             it.copy(
                 lifecycleStage = OsLifecycleStage.SHUTTING_DOWN,
                 activeOverlay = OverlayPanel.NONE,
-                openWindows = emptyList()
+                openWindows = emptyList(),
+                trackpadVisible = false
             )
         }
         viewModelScope.launch {
-            delay(1900L)
+            delay(1500L)
             _uiState.update { state ->
                 if (state.lifecycleStage == OsLifecycleStage.SHUTTING_DOWN) {
                     state.copy(lifecycleStage = OsLifecycleStage.POWERED_OFF)
@@ -342,9 +315,7 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
             val nextZ = ++zCounter
             val updatedWindows = if (existing != null) {
                 state.openWindows.map {
-                    if (it.id == existing.id) {
-                        it.copy(isMinimized = false, zIndex = nextZ)
-                    } else it
+                    if (it.id == existing.id) it.copy(isMinimized = false, zIndex = nextZ) else it
                 }
             } else {
                 val stagger = (state.openWindows.size % 4) * 14f
@@ -359,22 +330,17 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
                     offsetY = 18f + stagger
                 )
             }
-            state.copy(
-                openWindows = updatedWindows,
-                activeOverlay = OverlayPanel.NONE
-            )
+            state.copy(openWindows = updatedWindows, activeOverlay = OverlayPanel.NONE)
         }
     }
 
     fun onTaskbarAppClick(appId: ApexAppId) {
         val state = _uiState.value
         val existing = state.openWindows.firstOrNull { it.appId == appId }
-        if (existing == null) {
-            openApp(appId)
-        } else if (!existing.isMinimized && state.activeWindowId == existing.id) {
-            minimizeWindow(existing.id)
-        } else {
-            focusWindow(existing.id)
+        when {
+            existing == null -> openApp(appId)
+            !existing.isMinimized && state.activeWindowId == existing.id -> minimizeWindow(existing.id)
+            else -> focusWindow(existing.id)
         }
     }
 
@@ -405,9 +371,7 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { state ->
             state.copy(
                 openWindows = state.openWindows.map {
-                    if (it.id == windowId) {
-                        it.copy(isMaximized = !it.isMaximized, zIndex = nextZ)
-                    } else it
+                    if (it.id == windowId) it.copy(isMaximized = !it.isMaximized, zIndex = nextZ) else it
                 }
             )
         }
@@ -450,10 +414,232 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun triggerDesktopRefresh() {
+        refreshFileSystem()
         _uiState.update { it.copy(desktopRefreshPulse = it.desktopRefreshPulse + 1) }
     }
 
-    // Settings Actions
+    fun toggleTrackpad() {
+        _uiState.update { it.copy(trackpadVisible = !it.trackpadVisible, activeOverlay = OverlayPanel.NONE) }
+    }
+
+    // --- ApexStore Install / Uninstall ---
+    fun installStoreApp(appId: ApexAppId) {
+        if (appId.isCoreApp || appId in _uiState.value.installedOptionalApps || _uiState.value.installingAppId != null) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(installingAppId = appId, installProgress = 0.1f) }
+            for (step in 2..10) {
+                delay(95L)
+                _uiState.update { it.copy(installProgress = step / 10f) }
+            }
+            val updated = _uiState.value.installedOptionalApps + appId
+            _uiState.update {
+                it.copy(
+                    installedOptionalApps = updated,
+                    installingAppId = null,
+                    installProgress = 0f
+                )
+            }
+            prefsRepo.setInstalledStoreApps(updated)
+            pushNotification(appId.title, "Installed from ApexStore", appId)
+        }
+    }
+
+    fun uninstallStoreApp(appId: ApexAppId) {
+        if (appId.isCoreApp) return
+        val updated = _uiState.value.installedOptionalApps - appId
+        _uiState.update { state ->
+            state.copy(
+                installedOptionalApps = updated,
+                openWindows = state.openWindows.filterNot { it.appId == appId }
+            )
+        }
+        viewModelScope.launch {
+            prefsRepo.setInstalledStoreApps(updated)
+        }
+    }
+
+    // --- Real Filesystem Actions ---
+    fun navigateFs(relativePath: String) {
+        refreshFileSystem(relativePath.trim('/'))
+    }
+
+    fun navigateFsUp() {
+        val cur = _uiState.value.currentFsPath
+        if (cur.isEmpty()) return
+        val parent = cur.substringBeforeLast('/', "")
+        refreshFileSystem(parent)
+    }
+
+    fun createFsFolder(name: String) {
+        if (fs.createFolder(_uiState.value.currentFsPath, name)) {
+            refreshFileSystem()
+        }
+    }
+
+    fun createFsFile(name: String, initialContent: String = "") {
+        val created = fs.createFile(_uiState.value.currentFsPath, name, initialContent)
+        if (created != null) {
+            refreshFileSystem()
+            openDiskFile(created)
+        }
+    }
+
+    fun openDiskFile(relativePath: String) {
+        if (relativePath.endsWith(".py", ignoreCase = true)) {
+            val code = fs.readFileText(relativePath)
+            _uiState.update {
+                it.copy(
+                    activePythonPath = relativePath,
+                    activePythonCode = code,
+                    pythonOutput = "",
+                    pythonError = null
+                )
+            }
+            openApp(ApexAppId.PYTHON)
+        } else {
+            val text = fs.readFileText(relativePath)
+            _uiState.update {
+                it.copy(
+                    activeNotePath = relativePath,
+                    activeNoteContent = text
+                )
+            }
+            openApp(ApexAppId.NOTEPAD)
+        }
+    }
+
+    fun saveNoteFile(relativePath: String, content: String) {
+        if (fs.writeFileText(relativePath, content)) {
+            _uiState.update { it.copy(activeNotePath = relativePath, activeNoteContent = content) }
+            refreshFileSystem()
+        }
+    }
+
+    fun createQuickNote(fileName: String) {
+        val clean = if (fileName.endsWith(".txt")) fileName else "$fileName.txt"
+        val created = fs.createFile("Documents", clean, "")
+        if (created != null) {
+            refreshFileSystem()
+            openDiskFile(created)
+        }
+    }
+
+    fun deleteFsEntry(relativePath: String) {
+        if (fs.moveToTrash(relativePath)) {
+            refreshFileSystem()
+        }
+    }
+
+    fun restoreTrashEntry(trashName: String) {
+        if (fs.restoreFromTrash(trashName)) {
+            refreshFileSystem()
+        }
+    }
+
+    fun restoreAllTrash() {
+        fs.restoreAllTrash()
+        refreshFileSystem()
+    }
+
+    fun emptyTrash() {
+        fs.emptyTrash()
+        refreshFileSystem()
+    }
+
+    fun importDeviceFile(uri: Uri) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val targetFolder = _uiState.value.currentFsPath.ifBlank { "Downloads" }
+            val imported = fs.importFromUri(uri, targetFolder)
+            withContext(Dispatchers.Main) {
+                refreshFileSystem()
+                if (imported != null) {
+                    pushNotification("Imported", imported, ApexAppId.THIS_PC)
+                }
+            }
+        }
+    }
+
+    fun exportDiskFile(relativePath: String, destUri: Uri) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val ok = fs.exportToUri(relativePath, destUri)
+            withContext(Dispatchers.Main) {
+                if (ok) {
+                    pushNotification("Exported", relativePath.substringAfterLast('/'), ApexAppId.THIS_PC)
+                }
+            }
+        }
+    }
+
+    // --- Python IDE Actions ---
+    fun selectPythonFile(relativePath: String) {
+        val code = fs.readFileText(relativePath)
+        _uiState.update {
+            it.copy(
+                activePythonPath = relativePath,
+                activePythonCode = code,
+                pythonOutput = "",
+                pythonError = null
+            )
+        }
+    }
+
+    fun updatePythonCode(code: String) {
+        _uiState.update { it.copy(activePythonCode = code) }
+    }
+
+    fun saveAndRunPython(code: String = _uiState.value.activePythonCode) {
+        val path = _uiState.value.activePythonPath
+        fs.writeFileText(path, code)
+        refreshFileSystem()
+        viewModelScope.launch(Dispatchers.Default) {
+            val result: PythonRunResult = pythonEngine.execute(code, resetState = true)
+            withContext(Dispatchers.Main) {
+                _uiState.update {
+                    it.copy(
+                        activePythonCode = code,
+                        pythonOutput = result.output,
+                        pythonError = result.error,
+                        pythonElapsedMs = result.elapsedMs
+                    )
+                }
+            }
+        }
+    }
+
+    fun createNewPythonScript(name: String) {
+        val clean = if (name.endsWith(".py")) name else "$name.py"
+        val created = fs.createFile("Python", clean, "# $clean\nprint(\"Hello from ApexOS Python!\")\n")
+        if (created != null) {
+            refreshFileSystem()
+            selectPythonFile(created)
+        }
+    }
+
+    fun runPythonReplLine(input: String) {
+        val cmd = input.trim()
+        if (cmd.isEmpty()) return
+        if (cmd == "clear") {
+            _uiState.update {
+                it.copy(pythonReplHistory = listOf(TerminalEntry(++replCounter, "Python 3.12 (ApexOS)", isAccent = true)))
+            }
+            return
+        }
+        viewModelScope.launch(Dispatchers.Default) {
+            val res = pythonEngine.evalInteractive(cmd)
+            withContext(Dispatchers.Main) {
+                val added = mutableListOf(TerminalEntry(++replCounter, ">>> $cmd", isCommand = true))
+                if (res.output.isNotEmpty()) {
+                    res.output.lines().forEach { added.add(TerminalEntry(++replCounter, it)) }
+                }
+                if (res.error != null) {
+                    added.add(TerminalEntry(++replCounter, res.error, isError = true))
+                }
+                _uiState.update { it.copy(pythonReplHistory = (it.pythonReplHistory + added).takeLast(80)) }
+            }
+        }
+    }
+
+    // --- Settings Actions ---
     fun setLightNeonMode(enabled: Boolean) {
         _uiState.update { state ->
             val autoPreset = if (enabled && state.settings.wallpaperPreset == WallpaperPreset.OBSIDIAN_BLOOM) {
@@ -462,10 +648,7 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
                 WallpaperPreset.OBSIDIAN_BLOOM
             } else state.settings.wallpaperPreset
             state.copy(
-                settings = state.settings.copy(
-                    isLightNeonMode = enabled,
-                    wallpaperPreset = autoPreset
-                )
+                settings = state.settings.copy(isLightNeonMode = enabled, wallpaperPreset = autoPreset)
             )
         }
         viewModelScope.launch {
@@ -499,7 +682,17 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch { prefsRepo.setFastAnimations(enabled) }
     }
 
-    // Quick Settings Actions
+    fun setWindowsCursorEnabled(enabled: Boolean) {
+        _uiState.update {
+            it.copy(
+                settings = it.settings.copy(windowsCursorEnabled = enabled),
+                trackpadVisible = if (!enabled) false else it.trackpadVisible
+            )
+        }
+        viewModelScope.launch { prefsRepo.setWindowsCursorEnabled(enabled) }
+    }
+
+    // --- Quick Settings ---
     fun toggleWifi() {
         _uiState.update {
             it.copy(quickSettings = it.quickSettings.copy(wifiEnabled = !it.quickSettings.wifiEnabled, airplaneMode = false))
@@ -514,9 +707,7 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
 
     fun toggleNeonMotion() {
         val next = !_uiState.value.quickSettings.neonMotionEnabled
-        _uiState.update {
-            it.copy(quickSettings = it.quickSettings.copy(neonMotionEnabled = next))
-        }
+        _uiState.update { it.copy(quickSettings = it.quickSettings.copy(neonMotionEnabled = next)) }
         viewModelScope.launch { prefsRepo.setNeonMotion(next) }
     }
 
@@ -549,7 +740,6 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch { prefsRepo.setBrightness(level) }
     }
 
-    // Notifications
     fun clearNotifications() {
         _uiState.update { it.copy(notifications = emptyList()) }
     }
@@ -559,97 +749,17 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
             id = "notif_${System.currentTimeMillis()}",
             title = title,
             body = body,
-            timestamp = "Just now",
+            timestamp = "Now",
             appId = appId
         )
         _uiState.update { it.copy(notifications = listOf(item) + it.notifications.take(7)) }
     }
 
-    // Virtual Files & Notes
-    fun openFileInNotepad(fileId: String) {
-        _uiState.update { it.copy(activeNoteFileId = fileId) }
-        openApp(ApexAppId.NOTEPAD)
-    }
-
-    fun saveNoteContent(fileId: String, newContent: String) {
-        _uiState.update { state ->
-            val kb = "%.1f KB".format(Locale.US, (newContent.length.coerceAtLeast(120)) / 1024f)
-            state.copy(
-                files = state.files.map {
-                    if (it.id == fileId) it.copy(content = newContent, sizeLabel = kb, modifiedDate = "Just now")
-                    else it
-                }
-            )
-        }
-    }
-
-    fun createNewNote(fileName: String, folder: String = "Documents"): String {
-        val cleanName = if (fileName.endsWith(".txt")) fileName else "$fileName.txt"
-        val newId = "file_${System.currentTimeMillis()}"
-        val newFile = VirtualFile(
-            id = newId,
-            name = cleanName,
-            folder = folder,
-            sizeLabel = "0.1 KB",
-            modifiedDate = "Just now",
-            content = "// Created in ApexOS by ApexMods\n\n"
-        )
-        _uiState.update { state ->
-            state.copy(
-                files = listOf(newFile) + state.files,
-                activeNoteFileId = newId
-            )
-        }
-        return newId
-    }
-
-    fun moveFileToRecycleBin(fileId: String) {
-        _uiState.update { state ->
-            state.copy(
-                files = state.files.map {
-                    if (it.id == fileId) it.copy(isDeleted = true) else it
-                }
-            )
-        }
-    }
-
-    fun restoreFileFromRecycleBin(fileId: String) {
-        _uiState.update { state ->
-            state.copy(
-                files = state.files.map {
-                    if (it.id == fileId) it.copy(isDeleted = false) else it
-                }
-            )
-        }
-    }
-
-    fun restoreAllFiles() {
-        _uiState.update { state ->
-            state.copy(files = state.files.map { it.copy(isDeleted = false) })
-        }
-    }
-
-    fun emptyRecycleBin() {
-        _uiState.update { state ->
-            state.copy(files = state.files.filterNot { it.isDeleted })
-        }
-        pushNotification("Recycle Bin Emptied", "All deleted items were permanently removed.", ApexAppId.RECYCLE_BIN)
-    }
-
-    // Browser State
     fun navigateBrowser(url: String) {
         _uiState.update { it.copy(browserUrl = url) }
     }
 
-    fun toggleSubscribeApexMods() {
-        val next = !_uiState.value.isSubscribedToApexMods
-        _uiState.update { it.copy(isSubscribedToApexMods = next) }
-        if (next) {
-            pushNotification("Subscribed to ApexMods", "Thanks for supporting ApexMods on YouTube!", ApexAppId.BROWSER)
-        }
-    }
-
-    // Terminal Command Interpreter
+    // --- Real Shell Terminal connected to C:\ Disk & Python ---
     fun executeTerminalCommand(rawCommand: String) {
         val cmd = rawCommand.trim()
         if (cmd.isEmpty()) return
@@ -660,114 +770,136 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
 
         if (base == "clear" || base == "cls") {
             _uiState.update {
-                it.copy(
-                    terminalEntries = listOf(
-                        TerminalEntry(++terminalCounter, "ApexTerm cleared. Ready.", isAccent = true)
-                    )
-                )
+                it.copy(terminalEntries = listOf(TerminalEntry(++terminalCounter, "ApexOS Terminal", isAccent = true)))
             }
             return
         }
 
-        val outputLines = mutableListOf<TerminalEntry>()
-        outputLines.add(TerminalEntry(++terminalCounter, "PS C:\\Users\\ApexMods> $cmd", isCommand = true))
+        val cwdDisplay = _uiState.value.terminalCwd.ifEmpty { "" }.replace('/', '\\')
+        val promptPath = if (cwdDisplay.isEmpty()) "C:\\" else "C:\\$cwdDisplay"
+        val out = mutableListOf(TerminalEntry(++terminalCounter, "$promptPath> $cmd", isCommand = true))
 
         when (base) {
             "help" -> {
-                outputLines.add(TerminalEntry(++terminalCounter, "Available ApexOS Commands:", isAccent = true))
-                outputLines.add(TerminalEntry(++terminalCounter, "  neofetch      Display ApexOS neon ASCII specs"))
-                outputLines.add(TerminalEntry(++terminalCounter, "  author        Show creator & YouTube info"))
-                outputLines.add(TerminalEntry(++terminalCounter, "  sysinfo       Inspect live CPU, RAM & GPU stats"))
-                outputLines.add(TerminalEntry(++terminalCounter, "  dir / ls      List virtual files in ApexOS"))
-                outputLines.add(TerminalEntry(++terminalCounter, "  theme light   Switch to Arctic White Neon mode"))
-                outputLines.add(TerminalEntry(++terminalCounter, "  theme dark    Switch to Obsidian Neon mode"))
-                outputLines.add(TerminalEntry(++terminalCounter, "  open <app>    Launch calc, notes, settings, paint, browser"))
-                outputLines.add(TerminalEntry(++terminalCounter, "  date          Print current system date & time"))
-                outputLines.add(TerminalEntry(++terminalCounter, "  lock / reboot Lock screen or restart boot animation"))
-                outputLines.add(TerminalEntry(++terminalCounter, "  clear         Clear terminal output"))
+                out.add(TerminalEntry(++terminalCounter, "Commands:", isAccent = true))
+                out.add(TerminalEntry(++terminalCounter, "  ls / dir            List files in current folder"))
+                out.add(TerminalEntry(++terminalCounter, "  cd <dir>            Change folder (cd .. to go up)"))
+                out.add(TerminalEntry(++terminalCounter, "  mkdir <name>        Create real folder on C:"))
+                out.add(TerminalEntry(++terminalCounter, "  cat <file>          Read file content"))
+                out.add(TerminalEntry(++terminalCounter, "  python <file.py>    Run Python script from disk"))
+                out.add(TerminalEntry(++terminalCounter, "  py <expr>           Evaluate Python expression"))
+                out.add(TerminalEntry(++terminalCounter, "  neofetch / author   System & ApexMods info"))
+                out.add(TerminalEntry(++terminalCounter, "  theme light|dark    Switch desktop theme"))
+                out.add(TerminalEntry(++terminalCounter, "  open <app>          Launch app"))
+                out.add(TerminalEntry(++terminalCounter, "  clear / lock / reboot"))
             }
-            "neofetch" -> {
-                val state = _uiState.value
-                outputLines.add(TerminalEntry(++terminalCounter, "    /\\      OS: ApexOS 11 Pro (Neon Edition)", isAccent = true))
-                outputLines.add(TerminalEntry(++terminalCounter, "   /  \\     Author: ApexMods (YouTube)"))
-                outputLines.add(TerminalEntry(++terminalCounter, "  / /\\ \\    Kernel: ApexNT 11.4.26100"))
-                outputLines.add(TerminalEntry(++terminalCounter, " /_/  \\_\\   Shell: ApexTerm PowerShell"))
-                outputLines.add(TerminalEntry(++terminalCounter, "  ======    Theme: ${if (state.settings.isLightNeonMode) "Arctic White Neon" else "Obsidian Red Neon"}"))
-                outputLines.add(TerminalEntry(++terminalCounter, "            CPU: ${state.telemetry.cpuUsage}% | GPU: ${state.telemetry.gpuUsage}% | ${state.telemetry.fps} FPS"))
+            "ls", "dir" -> {
+                val entries = fs.listDirectory(_uiState.value.terminalCwd)
+                if (entries.isEmpty()) {
+                    out.add(TerminalEntry(++terminalCounter, "(empty)"))
+                } else {
+                    entries.forEach { e ->
+                        val tag = if (e.isDirectory) "<DIR>" else e.sizeLabel.padStart(7)
+                        out.add(TerminalEntry(++terminalCounter, "  $tag  ${e.name}"))
+                    }
+                }
             }
-            "author", "youtube", "ver" -> {
-                outputLines.add(TerminalEntry(++terminalCounter, "ApexOS — White & Red Neon Edition", isAccent = true))
-                outputLines.add(TerminalEntry(++terminalCounter, "Created by: ApexMods"))
-                outputLines.add(TerminalEntry(++terminalCounter, "YouTube Channel: youtube.com/@ApexMods"))
-                outputLines.add(TerminalEntry(++terminalCounter, "Build: 26100.APEX-NEON (English US)"))
+            "cd" -> {
+                val cur = _uiState.value.terminalCwd
+                val next = when {
+                    arg.isBlank() || arg == "\\" || arg == "/" -> ""
+                    arg == ".." -> cur.substringBeforeLast('/', "")
+                    else -> if (cur.isEmpty()) arg.trim('/') else "$cur/${arg.trim('/')}"
+                }
+                val file = fs.getRealFile(next)
+                if (file != null && file.exists() && file.isDirectory) {
+                    _uiState.update { it.copy(terminalCwd = next) }
+                } else {
+                    out.add(TerminalEntry(++terminalCounter, "Directory not found: $arg", isError = true))
+                }
             }
-            "sysinfo" -> {
+            "mkdir" -> {
+                if (arg.isBlank()) {
+                    out.add(TerminalEntry(++terminalCounter, "Usage: mkdir <folder>", isError = true))
+                } else if (fs.createFolder(_uiState.value.terminalCwd, arg)) {
+                    refreshFileSystem()
+                    out.add(TerminalEntry(++terminalCounter, "Created $arg", isAccent = true))
+                } else {
+                    out.add(TerminalEntry(++terminalCounter, "Failed to create $arg", isError = true))
+                }
+            }
+            "cat", "type" -> {
+                val rel = resolveTerminalPath(arg)
+                val text = fs.readFileText(rel)
+                if (text.isEmpty() && fs.getRealFile(rel)?.exists() != true) {
+                    out.add(TerminalEntry(++terminalCounter, "File not found: $arg", isError = true))
+                } else {
+                    text.lines().take(30).forEach { out.add(TerminalEntry(++terminalCounter, it)) }
+                }
+            }
+            "python", "python3" -> {
+                if (arg.isBlank()) {
+                    openApp(ApexAppId.PYTHON)
+                    out.add(TerminalEntry(++terminalCounter, "Opened Python IDE.", isAccent = true))
+                } else {
+                    val rel = resolveTerminalPath(arg)
+                    val code = fs.readFileText(rel)
+                    if (code.isEmpty() && fs.getRealFile(rel)?.exists() != true) {
+                        out.add(TerminalEntry(++terminalCounter, "python: can't open file '$arg'", isError = true))
+                    } else {
+                        val res = pythonEngine.execute(code, resetState = true)
+                        if (res.output.isNotEmpty()) res.output.lines().forEach { out.add(TerminalEntry(++terminalCounter, it)) }
+                        if (res.error != null) out.add(TerminalEntry(++terminalCounter, res.error, isError = true))
+                    }
+                }
+            }
+            "py" -> {
+                val res = pythonEngine.evalInteractive(arg)
+                if (res.output.isNotEmpty()) res.output.lines().forEach { out.add(TerminalEntry(++terminalCounter, it)) }
+                if (res.error != null) out.add(TerminalEntry(++terminalCounter, res.error, isError = true))
+            }
+            "neofetch", "author", "ver" -> {
                 val t = _uiState.value.telemetry
-                outputLines.add(TerminalEntry(++terminalCounter, "ApexOS Telemetry Snapshot:", isAccent = true))
-                outputLines.add(TerminalEntry(++terminalCounter, "  Processor Load : ${t.cpuUsage}% (Apex Quantum 16-Core)"))
-                outputLines.add(TerminalEntry(++terminalCounter, "  Memory Active  : ${t.ramUsagePercent}% of 32 GB DDR5"))
-                outputLines.add(TerminalEntry(++terminalCounter, "  Neon GPU Load  : ${t.gpuUsage}% @ ${t.fps} FPS"))
-                outputLines.add(TerminalEntry(++terminalCounter, "  Active Windows : ${_uiState.value.openWindows.size}"))
+                out.add(TerminalEntry(++terminalCounter, "    /\\      OS: ApexOS 11", isAccent = true))
+                out.add(TerminalEntry(++terminalCounter, "   /  \\     Author: ApexMods (YouTube)"))
+                out.add(TerminalEntry(++terminalCounter, "  / /\\ \\    Python: 3.12 Built-in"))
+                out.add(TerminalEntry(++terminalCounter, " /_/  \\_\\   CPU: ${t.cpuUsage}% | GPU: ${t.gpuUsage}% | ${t.fps} FPS"))
             }
-            "dir", "ls" -> {
-                outputLines.add(TerminalEntry(++terminalCounter, "Directory of C:\\Users\\ApexMods", isAccent = true))
-                _uiState.value.activeFiles.forEach { file ->
-                    outputLines.add(TerminalEntry(++terminalCounter, "  [${file.folder.padEnd(9)}] ${file.name.padEnd(24)} ${file.sizeLabel}"))
+            "theme" -> when (arg.lowercase(Locale.US)) {
+                "light", "white" -> {
+                    setLightNeonMode(true)
+                    out.add(TerminalEntry(++terminalCounter, "Theme: Arctic White", isAccent = true))
                 }
-            }
-            "date" -> {
-                val s = _uiState.value
-                outputLines.add(TerminalEntry(++terminalCounter, "${s.formattedDate} • ${s.formattedTime}", isAccent = true))
-            }
-            "echo" -> {
-                outputLines.add(TerminalEntry(++terminalCounter, arg.ifBlank { "(empty)" }))
-            }
-            "theme" -> {
-                when (arg.lowercase(Locale.US)) {
-                    "light", "white" -> {
-                        setLightNeonMode(true)
-                        outputLines.add(TerminalEntry(++terminalCounter, "Switched to Arctic White & Red Neon theme.", isAccent = true))
-                    }
-                    "dark", "obsidian" -> {
-                        setLightNeonMode(false)
-                        outputLines.add(TerminalEntry(++terminalCounter, "Switched to Obsidian White & Red Neon theme.", isAccent = true))
-                    }
-                    else -> {
-                        outputLines.add(TerminalEntry(++terminalCounter, "Usage: theme light | theme dark", isError = true))
-                    }
+                "dark" -> {
+                    setLightNeonMode(false)
+                    out.add(TerminalEntry(++terminalCounter, "Theme: Crimson Dark", isAccent = true))
                 }
+                else -> out.add(TerminalEntry(++terminalCounter, "Usage: theme light | dark", isError = true))
             }
             "open" -> {
-                val target = when (arg.lowercase(Locale.US)) {
-                    "calc", "calculator" -> ApexAppId.CALCULATOR
-                    "notes", "notepad" -> ApexAppId.NOTEPAD
-                    "settings" -> ApexAppId.SETTINGS
-                    "files", "explorer", "pc" -> ApexAppId.THIS_PC
-                    "tasks", "taskmgr" -> ApexAppId.TASK_MANAGER
-                    "browser", "edge", "youtube" -> ApexAppId.BROWSER
-                    "paint", "studio" -> ApexAppId.PAINT
-                    else -> null
+                val target = ApexAppId.entries.firstOrNull {
+                    it.title.equals(arg, true) || it.shortLabel.equals(arg, true) || it.name.equals(arg, true)
                 }
                 if (target != null) {
                     openApp(target)
-                    outputLines.add(TerminalEntry(++terminalCounter, "Launched ${target.title}.", isAccent = true))
+                    out.add(TerminalEntry(++terminalCounter, "Launched ${target.title}", isAccent = true))
                 } else {
-                    outputLines.add(TerminalEntry(++terminalCounter, "Unknown app '$arg'. Try: calc, notes, settings, files, tasks, browser, paint", isError = true))
+                    out.add(TerminalEntry(++terminalCounter, "App not found: $arg", isError = true))
                 }
             }
-            "lock" -> {
-                lockSystem()
-            }
-            "reboot", "restart" -> {
-                restartSystem()
-            }
-            else -> {
-                outputLines.add(TerminalEntry(++terminalCounter, "'$base' is not recognized as an ApexOS command. Type 'help'.", isError = true))
-            }
+            "lock" -> lockSystem()
+            "reboot", "restart" -> restartSystem()
+            else -> out.add(TerminalEntry(++terminalCounter, "Unknown command: $base", isError = true))
         }
 
         _uiState.update { state ->
-            state.copy(terminalEntries = (state.terminalEntries + outputLines).takeLast(90))
+            state.copy(terminalEntries = (state.terminalEntries + out).takeLast(90))
         }
+    }
+
+    private fun resolveTerminalPath(arg: String): String {
+        val cleaned = arg.replace('\\', '/').trimStart('/')
+        val cwd = _uiState.value.terminalCwd
+        return if (cwd.isEmpty() || cleaned.contains('/')) cleaned else "$cwd/$cleaned"
     }
 }

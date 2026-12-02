@@ -22,6 +22,7 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.model.OsLifecycleStage
+import com.example.ui.components.WindowsCursorContainer
 import com.example.ui.screens.BootScreen
 import com.example.ui.screens.DesktopScreen
 import com.example.ui.screens.LockScreen
@@ -59,6 +60,9 @@ private fun ApexOsRoot(
         controller.isAppearanceLightNavigationBars = useLightBars
     }
 
+    val showCursor = uiState.settings.windowsCursorEnabled &&
+        uiState.lifecycleStage in listOf(OsLifecycleStage.LOCKED, OsLifecycleStage.DESKTOP)
+
     ApexOSTheme(
         isLightNeonMode = uiState.settings.isLightNeonMode,
         glowIntensity = uiState.settings.glowIntensity
@@ -67,39 +71,45 @@ private fun ApexOsRoot(
             modifier = Modifier.fillMaxSize(),
             color = ObsidianVoid
         ) {
-            AnimatedContent(
-                targetState = uiState.lifecycleStage,
-                transitionSpec = {
-                    (fadeIn(tween(420)) + scaleIn(tween(420), initialScale = 0.97f)) togetherWith
-                        fadeOut(tween(280))
-                },
-                label = "apex_os_lifecycle"
-            ) { stage ->
-                when (stage) {
-                    OsLifecycleStage.BOOTING -> BootScreen(
-                        onSkipBoot = viewModel::skipBootToLock
-                    )
-                    OsLifecycleStage.LOCKED -> LockScreen(
-                        formattedTime = uiState.formattedTime,
-                        formattedDate = uiState.formattedDate,
-                        settings = uiState.settings,
-                        neonMotionEnabled = uiState.quickSettings.neonMotionEnabled,
-                        onSignIn = viewModel::signInToDesktop,
-                        onRestart = viewModel::restartSystem,
-                        onShutDown = viewModel::shutDownSystem
-                    )
-                    OsLifecycleStage.DESKTOP -> DesktopScreen(
-                        uiState = uiState,
-                        viewModel = viewModel
-                    )
-                    OsLifecycleStage.SHUTTING_DOWN -> ShutdownScreen(
-                        isPoweredOff = false,
-                        onPowerOn = viewModel::startBootSequence
-                    )
-                    OsLifecycleStage.POWERED_OFF -> ShutdownScreen(
-                        isPoweredOff = true,
-                        onPowerOn = viewModel::startBootSequence
-                    )
+            WindowsCursorContainer(
+                enabled = showCursor,
+                showTrackpad = uiState.lifecycleStage == OsLifecycleStage.DESKTOP && uiState.trackpadVisible,
+                onCloseTrackpad = viewModel::toggleTrackpad
+            ) {
+                AnimatedContent(
+                    targetState = uiState.lifecycleStage,
+                    transitionSpec = {
+                        (fadeIn(tween(380)) + scaleIn(tween(380), initialScale = 0.97f)) togetherWith
+                            fadeOut(tween(240))
+                    },
+                    label = "apex_os_lifecycle"
+                ) { stage ->
+                    when (stage) {
+                        OsLifecycleStage.BOOTING -> BootScreen(
+                            onSkipBoot = viewModel::skipBootToLock
+                        )
+                        OsLifecycleStage.LOCKED -> LockScreen(
+                            formattedTime = uiState.formattedTime,
+                            formattedDate = uiState.formattedDate,
+                            settings = uiState.settings,
+                            neonMotionEnabled = uiState.quickSettings.neonMotionEnabled,
+                            onSignIn = viewModel::signInToDesktop,
+                            onRestart = viewModel::restartSystem,
+                            onShutDown = viewModel::shutDownSystem
+                        )
+                        OsLifecycleStage.DESKTOP -> DesktopScreen(
+                            uiState = uiState,
+                            viewModel = viewModel
+                        )
+                        OsLifecycleStage.SHUTTING_DOWN -> ShutdownScreen(
+                            isPoweredOff = false,
+                            onPowerOn = viewModel::startBootSequence
+                        )
+                        OsLifecycleStage.POWERED_OFF -> ShutdownScreen(
+                            isPoweredOff = true,
+                            onPowerOn = viewModel::startBootSequence
+                        )
+                    }
                 }
             }
         }

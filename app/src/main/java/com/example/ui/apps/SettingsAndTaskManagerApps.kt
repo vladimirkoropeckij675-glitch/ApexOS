@@ -42,7 +42,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -85,18 +85,19 @@ fun SettingsApp(
     onGlowIntensityChange: (Float) -> Unit,
     onToggleNeonMotion: () -> Unit,
     onToggleFastAnimations: (Boolean) -> Unit,
-    onOpenApexModsChannel: () -> Unit,
+    onToggleWindowsCursor: (Boolean) -> Unit,
+    onOpenApexModsYouTube: () -> Unit,
     onRestartBoot: () -> Unit
 ) {
     val palette = LocalApexNeonPalette.current
-    val tabs = remember { listOf("Personalization", "Display & FX", "About ApexOS") }
-    var activeTab by remember { mutableStateOf(0) }
+    val tabs = remember { listOf("Theme", "Display", "About") }
+    var activeTab by remember { mutableIntStateOf(0) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(
             modifier = Modifier
@@ -123,27 +124,21 @@ fun SettingsApp(
                 .fillMaxWidth()
                 .weight(1f)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             when (activeTab) {
                 0 -> {
-                    // Theme Polarity Card
-                    SettingsCard(title = "White & Red Neon Polarity") {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
+                    SettingsCard(title = "Mode") {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             PolarityOption(
-                                title = "Obsidian Neon",
-                                subtitle = "Deep Carbon + Red/White",
+                                title = "Dark",
                                 selected = !settings.isLightNeonMode,
                                 previewColors = listOf(Color(0xFF0A0A10), NeonCrimsonBright),
                                 onClick = { onSetLightMode(false) },
                                 modifier = Modifier.weight(1f)
                             )
                             PolarityOption(
-                                title = "Arctic White",
-                                subtitle = "Porcelain + Laser Red",
+                                title = "White",
                                 selected = settings.isLightNeonMode,
                                 previewColors = listOf(Color(0xFFFFFFFF), NeonCrimson),
                                 onClick = { onSetLightMode(true) },
@@ -152,8 +147,7 @@ fun SettingsApp(
                         }
                     }
 
-                    // Wallpaper Presets
-                    SettingsCard(title = "Live Neon Wallpapers") {
+                    SettingsCard(title = "Wallpapers") {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             WallpaperPreset.entries.forEach { preset ->
                                 val isSelected = settings.wallpaperPreset == preset
@@ -174,7 +168,7 @@ fun SettingsApp(
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .size(44.dp)
+                                            .size(40.dp)
                                             .clip(RoundedCornerShape(10.dp))
                                             .border(1.dp, NeonCrimsonBright.copy(alpha = 0.7f), RoundedCornerShape(10.dp))
                                     ) {
@@ -192,23 +186,16 @@ fun SettingsApp(
                                                 modifier = Modifier.fillMaxSize()
                                             )
                                             WallpaperPreset.CRIMSON_CYBER_GRID -> Box(
-                                                modifier = Modifier
-                                                    .fillMaxSize()
-                                                    .background(Brush.linearGradient(listOf(Color(0xFF0A0A12), NeonCrimson)))
+                                                modifier = Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF0A0A12), NeonCrimson)))
                                             )
                                             WallpaperPreset.NEON_SILK_WAVE -> Box(
-                                                modifier = Modifier
-                                                    .fillMaxSize()
-                                                    .background(Brush.linearGradient(listOf(NeonWhitePure, Color(0xFFFFD5DE), NeonCrimson)))
+                                                modifier = Modifier.fillMaxSize().background(Brush.linearGradient(listOf(NeonWhitePure, Color(0xFFFFD5DE), NeonCrimson)))
                                             )
                                         }
                                     }
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(preset.displayName, style = MaterialTheme.typography.titleSmall, color = palette.textPrimary)
-                                        Text(preset.subtitle, style = MaterialTheme.typography.bodySmall, color = palette.textSecondary)
-                                    }
+                                    Text(preset.displayName, style = MaterialTheme.typography.titleSmall, color = palette.textPrimary, modifier = Modifier.weight(1f))
                                     if (isSelected) {
-                                        Icon(Icons.Rounded.CheckCircle, contentDescription = "Selected", tint = NeonCrimsonBright)
+                                        Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = NeonCrimsonBright)
                                     }
                                 }
                             }
@@ -217,84 +204,40 @@ fun SettingsApp(
                 }
 
                 1 -> {
-                    SettingsCard(title = "Neon Engine & Animations") {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text("Live Wallpaper Particles", style = MaterialTheme.typography.titleSmall, color = palette.textPrimary)
-                                    Text("Floating white & crimson neon bokeh", style = MaterialTheme.typography.bodySmall, color = palette.textSecondary)
-                                }
-                                Switch(
-                                    checked = neonMotionEnabled,
-                                    onCheckedChange = { onToggleNeonMotion() },
-                                    colors = SwitchDefaults.colors(
-                                        checkedThumbColor = NeonWhitePure,
-                                        checkedTrackColor = NeonCrimson
-                                    )
-                                )
-                            }
-
+                    SettingsCard(title = "Controls") {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            ToggleRow("Windows Cursor", settings.windowsCursorEnabled, onToggleWindowsCursor)
                             HorizontalDivider(color = palette.neonWhiteBorder.copy(alpha = 0.25f))
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text("Snappy 120Hz Transitions", style = MaterialTheme.typography.titleSmall, color = palette.textPrimary)
-                                    Text("Accelerate spring window & menu physics", style = MaterialTheme.typography.bodySmall, color = palette.textSecondary)
-                                }
-                                Switch(
-                                    checked = settings.fastAnimations,
-                                    onCheckedChange = onToggleFastAnimations,
-                                    colors = SwitchDefaults.colors(
-                                        checkedThumbColor = NeonWhitePure,
-                                        checkedTrackColor = NeonCrimson
-                                    )
-                                )
-                            }
-
+                            ToggleRow("Live Wallpaper Motion", neonMotionEnabled) { onToggleNeonMotion() }
+                            HorizontalDivider(color = palette.neonWhiteBorder.copy(alpha = 0.25f))
+                            ToggleRow("Fast Animations", settings.fastAnimations, onToggleFastAnimations)
                             HorizontalDivider(color = palette.neonWhiteBorder.copy(alpha = 0.25f))
 
                             Column {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text("Neon Glow Intensity", style = MaterialTheme.typography.titleSmall, color = palette.textPrimary)
-                                    Text("${(settings.glowIntensity * 100).toInt()}%", style = MaterialTheme.typography.labelLarge, color = NeonCrimsonBright)
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("Glow", style = MaterialTheme.typography.titleSmall, color = palette.textPrimary)
+                                    Text("${(settings.glowIntensity * 100).toInt()}%", style = MaterialTheme.typography.labelMedium, color = NeonCrimsonBright)
                                 }
                                 Slider(
                                     value = settings.glowIntensity,
                                     onValueChange = onGlowIntensityChange,
                                     valueRange = 0.25f..1.0f,
-                                    colors = SliderDefaults.colors(
-                                        thumbColor = NeonWhitePure,
-                                        activeTrackColor = NeonCrimsonBright
-                                    )
+                                    colors = SliderDefaults.colors(thumbColor = NeonWhitePure, activeTrackColor = NeonCrimsonBright)
                                 )
                             }
                         }
                     }
 
-                    SettingsCard(title = "Boot & Lock Preview") {
-                        OutlinedButton(
-                            onClick = onRestartBoot,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Text("Replay ApexOS Boot Animation")
-                        }
+                    OutlinedButton(
+                        onClick = onRestartBoot,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("Restart ApexOS")
                     }
                 }
 
                 else -> {
-                    // About ApexOS & ApexMods YouTube Creator Hero
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -305,35 +248,20 @@ fun SettingsApp(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
-                            ApexOsEmblem(modifier = Modifier.size(54.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            ApexOsEmblem(modifier = Modifier.size(50.dp))
                             Image(
                                 painter = painterResource(R.drawable.img_apexmods_avatar_1796146294293),
-                                contentDescription = "ApexMods emblem",
+                                contentDescription = "ApexMods",
                                 modifier = Modifier
-                                    .size(54.dp)
+                                    .size(50.dp)
                                     .clip(CircleShape)
                                     .border(2.dp, NeonCrimsonBright, CircleShape),
                                 contentScale = ContentScale.Crop
                             )
                         }
 
-                        Text(
-                            text = "ApexOS",
-                            fontFamily = OrbitronFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 24.sp,
-                            letterSpacing = 2.sp,
-                            color = palette.textPrimary
-                        )
-                        Text(
-                            text = "Windows 11 Emulator • White & Red Neon Edition",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = palette.textSecondary
-                        )
+                        Text("ApexOS", fontFamily = OrbitronFontFamily, fontWeight = FontWeight.Bold, fontSize = 24.sp, letterSpacing = 2.sp, color = palette.textPrimary)
 
                         Row(
                             modifier = Modifier
@@ -345,29 +273,24 @@ fun SettingsApp(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = NeonCrimsonBright, modifier = Modifier.size(16.dp))
-                            Text(
-                                text = "Author: ApexMods (YouTube)",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = palette.textPrimary
-                            )
+                            Text("ApexMods • YouTube", style = MaterialTheme.typography.labelLarge, color = palette.textPrimary)
                         }
 
                         Button(
-                            onClick = onOpenApexModsChannel,
+                            onClick = onOpenApexModsYouTube,
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = NeonCrimson, contentColor = NeonWhitePure)
                         ) {
-                            Text("Open ApexMods YouTube Hub")
+                            Text("Open YouTube Channel")
                         }
                     }
 
-                    SettingsCard(title = "System Specifications") {
-                        SpecRow("Operating System", "ApexOS 11 Pro")
-                        SpecRow("Creator / Author", "ApexMods (YouTube)")
-                        SpecRow("OS Build", "26100.APEX-NEON")
-                        SpecRow("UI Engine", "White-Red Neon Fluent")
-                        SpecRow("System Language", "English (United States)")
+                    SettingsCard(title = "System") {
+                        SpecRow("OS", "ApexOS 11")
+                        SpecRow("Author", "ApexMods")
+                        SpecRow("Python", "3.12 Built-in")
+                        SpecRow("Build", "26100")
                     }
                 }
             }
@@ -376,28 +299,35 @@ fun SettingsApp(
 }
 
 @Composable
-private fun SettingsCard(
-    title: String,
-    content: @Composable () -> Unit
-) {
+private fun ToggleRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    val palette = LocalApexNeonPalette.current
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = palette.textPrimary)
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(checkedThumbColor = NeonWhitePure, checkedTrackColor = NeonCrimson)
+        )
+    }
+}
+
+@Composable
+private fun SettingsCard(title: String, content: @Composable () -> Unit) {
     val palette = LocalApexNeonPalette.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(palette.cardSurface)
-            .border(1.dp, palette.neonWhiteBorder.copy(alpha = 0.4f), RoundedCornerShape(18.dp))
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .border(1.dp, palette.neonWhiteBorder.copy(alpha = 0.4f), RoundedCornerShape(16.dp))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text(
-            text = title,
-            fontFamily = OrbitronFontFamily,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 12.sp,
-            letterSpacing = 1.sp,
-            color = NeonCrimsonBright
-        )
+        Text(title, fontFamily = OrbitronFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, letterSpacing = 1.sp, color = NeonCrimsonBright)
         content()
     }
 }
@@ -405,7 +335,6 @@ private fun SettingsCard(
 @Composable
 private fun PolarityOption(
     title: String,
-    subtitle: String,
     selected: Boolean,
     previewColors: List<Color>,
     onClick: () -> Unit,
@@ -416,35 +345,27 @@ private fun PolarityOption(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
             .background(if (selected) NeonCrimson.copy(alpha = 0.16f) else palette.glassSurface)
-            .border(
-                1.3.dp,
-                if (selected) NeonCrimsonBright else palette.neonWhiteBorder.copy(alpha = 0.35f),
-                RoundedCornerShape(14.dp)
-            )
+            .border(1.3.dp, if (selected) NeonCrimsonBright else palette.neonWhiteBorder.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
-            .padding(12.dp),
+            .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(26.dp)
+                .height(24.dp)
                 .clip(RoundedCornerShape(8.dp))
                 .background(Brush.horizontalGradient(previewColors))
                 .border(1.dp, NeonCrimsonBright.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
         )
         Text(title, style = MaterialTheme.typography.titleSmall, color = palette.textPrimary)
-        Text(subtitle, style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
     }
 }
 
 @Composable
 private fun SpecRow(label: String, value: String) {
     val palette = LocalApexNeonPalette.current
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(label, style = MaterialTheme.typography.bodySmall, color = palette.textSecondary)
         Text(value, fontFamily = JetBrainsMonoFontFamily, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = palette.textPrimary)
     }
@@ -461,21 +382,16 @@ fun TaskManagerApp(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // Live Stat Tiles
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             MetricTile("CPU", "${telemetry.cpuUsage}%", NeonCrimsonBright, Modifier.weight(1f))
             MetricTile("GPU", "${telemetry.gpuUsage}%", palette.textPrimary, Modifier.weight(1f))
             MetricTile("RAM", "${telemetry.ramUsagePercent}%", NeonCrimsonBright, Modifier.weight(1f))
             MetricTile("FPS", "${telemetry.fps}", NeonSuccess, Modifier.weight(1f))
         }
 
-        // Real-time Neon Waveform Graph
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -483,31 +399,13 @@ fun TaskManagerApp(
                 .background(palette.cardSurface)
                 .border(1.dp, palette.neonWhiteBorder.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
                 .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text("LIVE TELEMETRY WAVEFORM", fontFamily = OrbitronFontFamily, fontSize = 11.sp, color = NeonCrimsonBright)
-                Text("CPU (Red) • GPU (White)", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
-            }
-            Canvas(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(110.dp)
-            ) {
-                val gridLines = 4
-                for (i in 0..gridLines) {
-                    val y = size.height * i / gridLines
-                    drawLine(
-                        color = palette.neonWhiteBorder.copy(alpha = 0.16f),
-                        start = Offset(0f, y),
-                        end = Offset(size.width, y),
-                        strokeWidth = 1f
-                    )
+            Canvas(modifier = Modifier.fillMaxWidth().height(106.dp)) {
+                for (i in 0..4) {
+                    val y = size.height * i / 4
+                    drawLine(palette.neonWhiteBorder.copy(alpha = 0.16f), Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
                 }
-
                 fun drawWave(points: List<Float>, color: Color) {
                     if (points.size < 2) return
                     val path = Path()
@@ -517,34 +415,16 @@ fun TaskManagerApp(
                         val y = size.height * (1f - value.coerceIn(0.05f, 0.96f))
                         if (idx == 0) path.moveTo(x, y) else path.lineTo(x, y)
                     }
-                    drawPath(
-                        path = path,
-                        color = color.copy(alpha = 0.25f),
-                        style = Stroke(width = 9f, cap = StrokeCap.Round)
-                    )
-                    drawPath(
-                        path = path,
-                        color = color,
-                        style = Stroke(width = 3f, cap = StrokeCap.Round)
-                    )
+                    drawPath(path, color.copy(alpha = 0.25f), style = Stroke(9f, cap = StrokeCap.Round))
+                    drawPath(path, color, style = Stroke(3f, cap = StrokeCap.Round))
                 }
-
                 val gpuColor = if (palette.isLightMode) Color(0xFF1F2233) else NeonWhitePure
                 drawWave(telemetry.gpuHistory, gpuColor)
                 drawWave(telemetry.cpuHistory, NeonCrimsonBright)
             }
         }
 
-        Text(
-            text = "Running Applications (${openWindows.size})",
-            style = MaterialTheme.typography.titleSmall,
-            color = palette.textPrimary
-        )
-
-        LazyColumn(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
+        LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(openWindows, key = { it.id }) { win ->
                 Row(
                     modifier = Modifier
@@ -552,25 +432,15 @@ fun TaskManagerApp(
                         .clip(RoundedCornerShape(14.dp))
                         .background(palette.cardSurface)
                         .border(1.dp, palette.neonWhiteBorder.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    ApexAppIconBadge(appId = win.appId, size = 34.dp, iconSize = 18.dp)
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(win.title, style = MaterialTheme.typography.titleSmall, color = palette.textPrimary)
-                        Text(
-                            text = if (win.isMinimized) "Suspended • Background" else "Active • 120Hz Fluent",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = palette.textSecondary
-                        )
-                    }
+                    ApexAppIconBadge(appId = win.appId, size = 32.dp, iconSize = 16.dp)
+                    Text(win.title, style = MaterialTheme.typography.titleSmall, color = palette.textPrimary, modifier = Modifier.weight(1f))
                     if (win.appId != ApexAppId.TASK_MANAGER) {
-                        OutlinedButton(
-                            onClick = { onEndTask(win.id) },
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            Icon(Icons.Rounded.Close, contentDescription = "End task", modifier = Modifier.size(14.dp), tint = NeonCrimsonBright)
+                        OutlinedButton(onClick = { onEndTask(win.id) }, shape = RoundedCornerShape(10.dp)) {
+                            Icon(Icons.Rounded.Close, contentDescription = "End", modifier = Modifier.size(14.dp), tint = NeonCrimsonBright)
                             Spacer(modifier = Modifier.width(4.dp))
                             Text("End", color = NeonCrimsonBright)
                         }
@@ -582,29 +452,18 @@ fun TaskManagerApp(
 }
 
 @Composable
-private fun MetricTile(
-    label: String,
-    value: String,
-    accent: Color,
-    modifier: Modifier = Modifier
-) {
+private fun MetricTile(label: String, value: String, accent: Color, modifier: Modifier = Modifier) {
     val palette = LocalApexNeonPalette.current
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
             .background(palette.cardSurface)
             .border(1.dp, palette.neonWhiteBorder.copy(alpha = 0.4f), RoundedCornerShape(14.dp))
-            .padding(vertical = 10.dp, horizontal = 8.dp),
+            .padding(vertical = 8.dp, horizontal = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(label, style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = value,
-            fontFamily = OrbitronFontFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = 15.sp,
-            color = accent
-        )
+        Spacer(modifier = Modifier.height(3.dp))
+        Text(value, fontFamily = OrbitronFontFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = accent)
     }
 }
