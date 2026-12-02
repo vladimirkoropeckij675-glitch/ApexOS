@@ -71,6 +71,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -81,16 +82,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -103,10 +107,15 @@ import com.example.model.OverlayPanel
 import com.example.model.SystemTelemetry
 import com.example.model.WindowSnapMode
 import com.example.ui.apps.ApexStoreApp
+import com.example.ui.apps.BlocksGameApp
+import com.example.ui.apps.BoosterDiskApp
+import com.example.ui.apps.BreakoutGameApp
 import com.example.ui.apps.CalculatorApp
 import com.example.ui.apps.CalendarApp
 import com.example.ui.apps.ClockApp
+import com.example.ui.apps.CodeStudioApp
 import com.example.ui.apps.ConverterApp
+import com.example.ui.apps.ExeRunnerApp
 import com.example.ui.apps.FlappyNeonApp
 import com.example.ui.apps.Game2048App
 import com.example.ui.apps.MemoryMatchApp
@@ -114,6 +123,8 @@ import com.example.ui.apps.MinesweeperApp
 import com.example.ui.apps.NotepadApp
 import com.example.ui.apps.PaintApp
 import com.example.ui.apps.PcFileExplorerApp
+import com.example.ui.apps.PixelArtApp
+import com.example.ui.apps.PongGameApp
 import com.example.ui.apps.PythonIdeApp
 import com.example.ui.apps.RealBrowserApp
 import com.example.ui.apps.RecycleBinApp
@@ -162,7 +173,13 @@ fun DesktopScreen(
     }
 
     val springStiffness = if (uiState.settings.fastAnimations) Spring.StiffnessHigh else Spring.StiffnessMediumLow
+    val baseDensity = LocalDensity.current
+    val uiScale = uiState.settings.uiScale.coerceIn(0.76f, 1.05f)
+    val scaledDensity = remember(baseDensity, uiScale) {
+        Density(density = baseDensity.density * uiScale, fontScale = baseDensity.fontScale * uiScale)
+    }
 
+    CompositionLocalProvider(LocalDensity provides scaledDensity) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -190,20 +207,20 @@ fun DesktopScreen(
                 val containerW = maxWidth
                 val containerH = maxHeight
                 val compact = uiState.settings.compactIcons
-                val rowCount = if (compact) 4 else 3
+                val rowCount = if (compact) 5 else 4
 
-                // Authentic PC Horizontal Desktop: Compact icons stacked in vertical columns from the left!
+                // Authentic PC Horizontal Desktop: Extra-compact icons stacked in vertical columns from the left!
                 LazyHorizontalGrid(
                     rows = GridCells.Fixed(rowCount),
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .fillMaxHeight()
-                        .fillMaxWidth(if (uiState.settings.showDesktopWidget) 0.70f else 1f)
+                        .fillMaxWidth(if (uiState.settings.showDesktopWidget) 0.76f else 1f)
                         .alpha(refreshAlpha.value)
-                        .padding(start = 10.dp, top = 8.dp, bottom = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 6.dp),
-                    contentPadding = PaddingValues(end = 12.dp)
+                        .padding(start = 8.dp, top = 6.dp, bottom = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp),
+                    contentPadding = PaddingValues(end = 10.dp)
                 ) {
                     items(uiState.installedApps, key = { it.name }) { app ->
                         DesktopIconTile(
@@ -290,7 +307,8 @@ fun DesktopScreen(
                             onSnapLeft = { viewModel.setWindowSnap(window.id, WindowSnapMode.SNAP_LEFT) },
                             onSnapRight = { viewModel.setWindowSnap(window.id, WindowSnapMode.SNAP_RIGHT) },
                             onClose = { viewModel.closeWindow(window.id) },
-                            onDrag = { dx, dy -> viewModel.dragWindow(window.id, dx, dy) }
+                            onDrag = { dx, dy -> viewModel.dragWindow(window.id, dx, dy) },
+                            onResize = { dWf, dHf -> viewModel.resizeWindow(window.id, dWf, dHf) }
                         ) {
                             WindowContentRouter(
                                 appId = window.appId,
@@ -410,13 +428,15 @@ fun DesktopScreen(
                 }
             }
 
-            // Sleek Compact Horizontal Windows 11 Taskbar
+            // Ultra-Compact PC Taskbar with Pinned Icons + Open Window Tabs
             WindowsNeonTaskbar(
                 uiState = uiState,
                 onStartClick = { viewModel.toggleOverlay(OverlayPanel.START_MENU) },
                 onSearchClick = { viewModel.toggleOverlay(OverlayPanel.SEARCH) },
                 onTaskViewClick = { viewModel.toggleOverlay(OverlayPanel.TASK_VIEW) },
                 onAppClick = viewModel::onTaskbarAppClick,
+                onFocusWindow = viewModel::focusWindow,
+                onCloseWindow = viewModel::closeWindow,
                 onToggleTrackpad = viewModel::toggleTrackpad,
                 onQuickSettingsClick = { viewModel.toggleOverlay(OverlayPanel.QUICK_SETTINGS) },
                 onClockClick = { viewModel.toggleOverlay(OverlayPanel.NOTIFICATIONS) }
@@ -431,6 +451,7 @@ fun DesktopScreen(
             Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = dimAlpha)))
         }
     }
+    }
 }
 
 @Composable
@@ -440,31 +461,31 @@ private fun DesktopIconTile(
     onClick: () -> Unit
 ) {
     val palette = LocalApexNeonPalette.current
-    val badgeSize = if (compact) 34.dp else 42.dp
-    val iconSize = if (compact) 17.dp else 21.dp
-    val tileW = if (compact) 64.dp else 74.dp
+    val badgeSize = if (compact) 28.dp else 36.dp
+    val iconSize = if (compact) 14.dp else 18.dp
+    val tileW = if (compact) 56.dp else 66.dp
 
     Column(
         modifier = Modifier
             .width(tileW)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(8.dp))
             .clickable(onClick = onClick)
-            .padding(vertical = 3.dp, horizontal = 2.dp)
+            .padding(vertical = 2.dp, horizontal = 2.dp)
             .testTag("desktop_icon_${app.name.lowercase()}"),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(3.dp)
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         ApexAppIconBadge(appId = app, size = badgeSize, iconSize = iconSize)
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(5.dp))
+                .clip(RoundedCornerShape(4.dp))
                 .background(palette.desktopIconLabelBg)
-                .padding(horizontal = 4.dp, vertical = 1.dp)
+                .padding(horizontal = 3.dp, vertical = 1.dp)
         ) {
             Text(
                 text = app.shortLabel,
                 style = MaterialTheme.typography.labelSmall,
-                fontSize = if (compact) 9.5.sp else 11.sp,
+                fontSize = if (compact) 8.5.sp else 10.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = palette.desktopIconText,
                 maxLines = 1,
@@ -486,25 +507,25 @@ private fun DesktopNeonHudWidget(
     val palette = LocalApexNeonPalette.current
     Column(
         modifier = modifier
-            .width(194.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .width(156.dp)
+            .clip(RoundedCornerShape(14.dp))
             .background(palette.glassSurface.copy(alpha = 0.78f))
-            .border(1.dp, neonBorderBrush(true), RoundedCornerShape(16.dp))
-            .padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+            .border(1.dp, neonBorderBrush(true), RoundedCornerShape(14.dp))
+            .padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Column {
             Text(
                 text = formattedTime.ifEmpty { "09:30" },
                 fontFamily = OrbitronFontFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 22.sp,
+                fontSize = 18.sp,
                 color = palette.textPrimary
             )
             Text(
                 text = formattedDate.ifEmpty { "ApexOS • ApexMods" },
                 style = MaterialTheme.typography.labelSmall,
-                fontSize = 10.sp,
+                fontSize = 9.sp,
                 color = NeonCrimsonBright,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -536,10 +557,10 @@ private fun DesktopNeonHudWidget(
 @Composable
 private fun HudRadialGauge(label: String, percent: Int) {
     val palette = LocalApexNeonPalette.current
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Box(modifier = Modifier.size(38.dp), contentAlignment = Alignment.Center) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        Box(modifier = Modifier.size(32.dp), contentAlignment = Alignment.Center) {
             Canvas(modifier = Modifier.fillMaxSize()) {
-                val stroke = Stroke(width = 3.2.dp.toPx(), cap = StrokeCap.Round)
+                val stroke = Stroke(width = 2.8.dp.toPx(), cap = StrokeCap.Round)
                 drawArc(
                     color = palette.neonWhiteBorder.copy(alpha = 0.22f),
                     startAngle = 0f,
@@ -559,11 +580,11 @@ private fun HudRadialGauge(label: String, percent: Int) {
                 text = "$percent",
                 fontFamily = OrbitronFontFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 9.sp,
+                fontSize = 8.sp,
                 color = palette.textPrimary
             )
         }
-        Text(label, fontSize = 8.5.sp, color = palette.textSecondary)
+        Text(label, fontSize = 7.5.sp, color = palette.textSecondary)
     }
 }
 
@@ -602,11 +623,16 @@ private fun ApexWindowFrame(
     onSnapRight: () -> Unit,
     onClose: () -> Unit,
     onDrag: (Float, Float) -> Unit,
+    onResize: (Float, Float) -> Unit,
     content: @Composable () -> Unit
 ) {
     val palette = LocalApexNeonPalette.current
+    val density = LocalDensity.current
+    val containerWpx = with(density) { containerWidth.toPx().coerceAtLeast(320f) }
+    val containerHpx = with(density) { containerHeight.toPx().coerceAtLeast(220f) }
+
     val cornerRadius by animateDpAsState(
-        targetValue = if (window.snapMode == WindowSnapMode.MAXIMIZED) 10.dp else 14.dp,
+        targetValue = if (window.snapMode == WindowSnapMode.MAXIMIZED) 8.dp else 12.dp,
         label = "window_corner"
     )
     val shape = RoundedCornerShape(cornerRadius)
@@ -614,36 +640,36 @@ private fun ApexWindowFrame(
     val frameModifier = when (window.snapMode) {
         WindowSnapMode.MAXIMIZED -> Modifier
             .fillMaxSize()
-            .padding(horizontal = 4.dp, vertical = 3.dp)
+            .padding(horizontal = 2.dp, vertical = 2.dp)
         WindowSnapMode.SNAP_LEFT -> Modifier
             .width(containerWidth * 0.5f)
             .fillMaxHeight()
-            .padding(start = 4.dp, top = 3.dp, bottom = 3.dp, end = 2.dp)
+            .padding(start = 2.dp, top = 2.dp, bottom = 2.dp, end = 1.dp)
         WindowSnapMode.SNAP_RIGHT -> Modifier
             .offset(x = containerWidth * 0.5f)
             .width(containerWidth * 0.5f)
             .fillMaxHeight()
-            .padding(start = 2.dp, top = 3.dp, bottom = 3.dp, end = 4.dp)
+            .padding(start = 1.dp, top = 2.dp, bottom = 2.dp, end = 2.dp)
         WindowSnapMode.FLOATING -> Modifier
             .offset { IntOffset(window.offsetX.roundToInt(), window.offsetY.roundToInt()) }
-            .width((containerWidth * 0.72f).coerceIn(360.dp, 680.dp))
-            .height((containerHeight * 0.88f).coerceIn(220.dp, 460.dp))
+            .width((containerWidth * window.widthFraction).coerceIn(280.dp, (containerWidth - 10.dp).coerceAtLeast(280.dp)))
+            .height((containerHeight * window.heightFraction).coerceIn(180.dp, (containerHeight - 6.dp).coerceAtLeast(180.dp)))
     }
 
     Column(
         modifier = frameModifier
-            .shadow(if (isFocused) 14.dp else 6.dp, shape, ambientColor = NeonCrimson, spotColor = NeonCrimson)
+            .shadow(if (isFocused) 12.dp else 5.dp, shape, ambientColor = NeonCrimson, spotColor = NeonCrimson)
             .clip(shape)
             .background(palette.glassSurfaceStrong)
-            .border(width = if (isFocused) 1.3.dp else 0.9.dp, brush = neonBorderBrush(isFocused), shape = shape)
+            .border(width = if (isFocused) 1.2.dp else 0.85.dp, brush = neonBorderBrush(isFocused), shape = shape)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onFocus)
             .testTag("window_${window.appId.name.lowercase()}")
     ) {
-        // Compact PC Title Bar with Snap Left / Snap Right / Minimize / Maximize / Close
+        // Ultra-Compact 26dp PC Title Bar
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(34.dp)
+                .height(26.dp)
                 .background(palette.windowHeader)
                 .pointerInput(window.id, window.snapMode) {
                     detectDragGestures { change, dragAmount ->
@@ -653,21 +679,21 @@ private fun ApexWindowFrame(
                         }
                     }
                 }
-                .padding(start = 8.dp, end = 4.dp),
+                .padding(start = 7.dp, end = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
                 modifier = Modifier.weight(1f)
             ) {
-                ApexAppIconBadge(appId = window.appId, size = 21.dp, iconSize = 12.dp, highlighted = isFocused)
+                ApexAppIconBadge(appId = window.appId, size = 17.dp, iconSize = 10.dp, highlighted = isFocused)
                 Text(
                     text = window.title,
                     fontFamily = OrbitronFontFamily,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 11.sp,
+                    fontSize = 10.sp,
                     color = palette.textPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -675,50 +701,44 @@ private fun ApexWindowFrame(
             }
 
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(1.dp)) {
-                IconButton(
-                    onClick = onSnapLeft,
-                    modifier = Modifier.size(30.dp)
-                ) {
+                IconButton(onClick = onSnapLeft, modifier = Modifier.size(24.dp)) {
                     Icon(
                         Icons.AutoMirrored.Rounded.AlignHorizontalLeft,
                         contentDescription = "Snap Left",
                         tint = if (window.snapMode == WindowSnapMode.SNAP_LEFT) NeonCrimsonBright else palette.textSecondary,
-                        modifier = Modifier.size(14.dp)
+                        modifier = Modifier.size(12.dp)
                     )
                 }
-                IconButton(
-                    onClick = onSnapRight,
-                    modifier = Modifier.size(30.dp)
-                ) {
+                IconButton(onClick = onSnapRight, modifier = Modifier.size(24.dp)) {
                     Icon(
                         Icons.AutoMirrored.Rounded.AlignHorizontalRight,
                         contentDescription = "Snap Right",
                         tint = if (window.snapMode == WindowSnapMode.SNAP_RIGHT) NeonCrimsonBright else palette.textSecondary,
-                        modifier = Modifier.size(14.dp)
+                        modifier = Modifier.size(12.dp)
                     )
                 }
                 IconButton(
                     onClick = onMinimize,
-                    modifier = Modifier.size(30.dp).testTag("window_minimize_${window.appId.name.lowercase()}")
+                    modifier = Modifier.size(24.dp).testTag("window_minimize_${window.appId.name.lowercase()}")
                 ) {
-                    Icon(Icons.Rounded.Minimize, contentDescription = stringResource(R.string.window_minimize_desc), tint = palette.textPrimary, modifier = Modifier.size(15.dp))
+                    Icon(Icons.Rounded.Minimize, contentDescription = stringResource(R.string.window_minimize_desc), tint = palette.textPrimary, modifier = Modifier.size(13.dp))
                 }
                 IconButton(
                     onClick = onToggleMaximize,
-                    modifier = Modifier.size(30.dp).testTag("window_maximize_${window.appId.name.lowercase()}")
+                    modifier = Modifier.size(24.dp).testTag("window_maximize_${window.appId.name.lowercase()}")
                 ) {
                     Icon(
                         if (window.isMaximized) Icons.Rounded.FilterNone else Icons.Rounded.CropSquare,
                         contentDescription = stringResource(R.string.window_maximize_desc),
                         tint = palette.textPrimary,
-                        modifier = Modifier.size(13.dp)
+                        modifier = Modifier.size(11.dp)
                     )
                 }
                 IconButton(
                     onClick = onClose,
-                    modifier = Modifier.size(30.dp).clip(CircleShape).background(NeonCrimson.copy(alpha = 0.16f)).testTag("window_close_${window.appId.name.lowercase()}")
+                    modifier = Modifier.size(24.dp).clip(CircleShape).background(NeonCrimson.copy(alpha = 0.18f)).testTag("window_close_${window.appId.name.lowercase()}")
                 ) {
-                    Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.window_close_desc), tint = NeonCrimsonBright, modifier = Modifier.size(15.dp))
+                    Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.window_close_desc), tint = NeonCrimsonBright, modifier = Modifier.size(13.dp))
                 }
             }
         }
@@ -732,6 +752,28 @@ private fun ApexWindowFrame(
 
         Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
             content()
+
+            // Corner drag-to-resize grip for floating windows
+            if (window.snapMode == WindowSnapMode.FLOATING) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .size(20.dp)
+                        .pointerInput(window.id, containerWpx, containerHpx) {
+                            detectDragGestures { change, dragAmount ->
+                                change.consume()
+                                onResize(dragAmount.x / containerWpx, dragAmount.y / containerHpx)
+                            }
+                        }
+                ) {
+                    Canvas(modifier = Modifier.fillMaxSize().padding(3.dp)) {
+                        val w = size.width
+                        val h = size.height
+                        drawLine(NeonCrimsonBright.copy(alpha = 0.7f), Offset(w * 0.35f, h), Offset(w, h * 0.35f), strokeWidth = 1.5.dp.toPx(), cap = StrokeCap.Round)
+                        drawLine(NeonWhitePure.copy(alpha = 0.65f), Offset(w * 0.68f, h), Offset(w, h * 0.68f), strokeWidth = 1.5.dp.toPx(), cap = StrokeCap.Round)
+                    }
+                }
+            }
         }
     }
 }
@@ -753,6 +795,9 @@ private fun WindowContentRouter(
             onCreateFolder = viewModel::createFsFolder,
             onCreateFile = { name -> viewModel.createFsFile(name) },
             onDeleteEntry = viewModel::deleteFsEntry,
+            onRenameEntry = viewModel::renameFsEntry,
+            onCopyEntry = viewModel::copyFsEntry,
+            onBuildExeFromPy = viewModel::buildExeFromPython,
             onImportUri = viewModel::importDeviceFile,
             onExportFile = viewModel::exportDiskFile,
             resolveRealFile = viewModel.fs::getRealFile
@@ -782,6 +827,12 @@ private fun WindowContentRouter(
             onRunCode = viewModel::saveAndRunPython,
             onNewScript = viewModel::createNewPythonScript,
             onRunRepl = viewModel::runPythonReplLine
+        )
+        ApexAppId.EXE_RUNNER -> ExeRunnerApp(
+            exeRelativePath = uiState.activeExePath,
+            readExeBytes = { viewModel.fs.readFileBytes(it) },
+            getExeSize = { viewModel.fs.getRealFile(it)?.length() ?: 0L },
+            runPythonCode = viewModel::runEmbeddedPythonForExe
         )
         ApexAppId.TERMINAL -> TerminalApp(
             entries = uiState.terminalEntries,
@@ -815,6 +866,7 @@ private fun WindowContentRouter(
             onPreviewStartupSound = viewModel::previewStartupSound,
             onToggleDesktopWidget = viewModel::setShowDesktopWidget,
             onToggleCompactIcons = viewModel::setCompactIcons,
+            onUiScaleChange = viewModel::setUiScale,
             onOpenApexModsYouTube = {
                 viewModel.navigateBrowser("https://www.youtube.com/@ApexMods")
                 viewModel.openApp(ApexAppId.BROWSER)
@@ -838,6 +890,9 @@ private fun WindowContentRouter(
         ApexAppId.MINESWEEPER -> MinesweeperApp()
         ApexAppId.FLAPPY -> FlappyNeonApp()
         ApexAppId.MEMORY -> MemoryMatchApp()
+        ApexAppId.BLOCKS -> BlocksGameApp()
+        ApexAppId.BREAKOUT -> BreakoutGameApp()
+        ApexAppId.PONG -> PongGameApp()
         ApexAppId.MUSIC -> SynthMusicApp(volume = uiState.quickSettings.soundVolume)
         ApexAppId.TICTACTOE -> TicTacToeApp()
         ApexAppId.CLOCK -> ClockApp(
@@ -848,6 +903,23 @@ private fun WindowContentRouter(
         ApexAppId.CONVERTER -> ConverterApp()
         ApexAppId.STICKY_NOTES -> StickyNotesApp()
         ApexAppId.VAULT -> VaultToolApp()
+        ApexAppId.CODE_STUDIO -> CodeStudioApp()
+        ApexAppId.BOOSTER -> BoosterDiskApp(
+            usedBytes = uiState.usedStorageBytes,
+            trashCount = uiState.trashEntries.size,
+            folderBreakdown = remember(uiState.allDiskFiles, uiState.usedStorageBytes) {
+                viewModel.fs.getFolderBreakdown()
+            },
+            onEmptyTrash = viewModel::emptyTrash,
+            onRefresh = { viewModel.refreshFileSystem() }
+        )
+        ApexAppId.PIXEL_ART -> PixelArtApp(
+            onSavePngToDisk = { fileName, pngBytes ->
+                viewModel.fs.writeFileBytes("Pictures/$fileName", pngBytes)
+                viewModel.refreshFileSystem()
+                viewModel.pushNotification("Pixel Studio", "Saved Pictures/$fileName", ApexAppId.THIS_PC)
+            }
+        )
     }
 }
 
@@ -858,17 +930,14 @@ private fun WindowsNeonTaskbar(
     onSearchClick: () -> Unit,
     onTaskViewClick: () -> Unit,
     onAppClick: (ApexAppId) -> Unit,
+    onFocusWindow: (String) -> Unit,
+    onCloseWindow: (String) -> Unit,
     onToggleTrackpad: () -> Unit,
     onQuickSettingsClick: () -> Unit,
     onClockClick: () -> Unit
 ) {
     val palette = LocalApexNeonPalette.current
-
-    val taskbarApps = remember(uiState.openWindows) {
-        val pinned = ApexAppId.entries.filter { it.pinnedToTaskbar }
-        val openExtra = uiState.openWindows.map { it.appId }.filterNot { it in pinned }.distinct()
-        pinned + openExtra
-    }
+    val pinnedApps = remember { ApexAppId.entries.filter { it.pinnedToTaskbar } }
 
     Box(
         modifier = Modifier
@@ -892,114 +961,155 @@ private fun WindowsNeonTaskbar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(44.dp)
-                .padding(horizontal = 10.dp),
+                .height(34.dp)
+                .padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            // Left: Minimal ApexOS PC Badge
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            // Left: Start + Search + TaskView + Compact Pinned Launchers
+            val startOpen = uiState.activeOverlay == OverlayPanel.START_MENU
+            Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
+                    .size(28.dp)
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(if (startOpen) NeonCrimson.copy(alpha = 0.24f) else Color.Transparent)
+                    .border(if (startOpen) 1.dp else 0.dp, if (startOpen) NeonCrimsonBright else Color.Transparent, RoundedCornerShape(7.dp))
                     .clickable(onClick = onStartClick)
-                    .padding(horizontal = 6.dp, vertical = 4.dp)
+                    .testTag("taskbar_start_button"),
+                contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = "ApexOS",
-                    fontFamily = OrbitronFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 10.sp,
-                    color = palette.textPrimary
-                )
-                Box(modifier = Modifier.size(5.dp).clip(CircleShape).background(NeonCrimsonBright))
+                ApexOsEmblem(modifier = Modifier.size(17.dp), animated = startOpen)
             }
 
-            // Center: Authentic Centered Windows 11 Dock (Start + Search + Task View + Apps)
+            val searchOpen = uiState.activeOverlay == OverlayPanel.SEARCH
+            IconButton(
+                onClick = onSearchClick,
+                modifier = Modifier
+                    .size(26.dp)
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(if (searchOpen) NeonCrimson.copy(alpha = 0.22f) else Color.Transparent)
+                    .testTag("taskbar_search_button")
+            ) {
+                Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.taskbar_search_desc), tint = if (searchOpen) NeonCrimsonBright else palette.textPrimary, modifier = Modifier.size(14.dp))
+            }
+
+            val taskViewOpen = uiState.activeOverlay == OverlayPanel.TASK_VIEW
+            IconButton(
+                onClick = onTaskViewClick,
+                modifier = Modifier
+                    .size(26.dp)
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(if (taskViewOpen) NeonCrimson.copy(alpha = 0.22f) else Color.Transparent)
+                    .testTag("taskbar_taskview_button")
+            ) {
+                Icon(Icons.Rounded.ViewCarousel, contentDescription = "Task View", tint = if (taskViewOpen) NeonCrimsonBright else palette.textPrimary, modifier = Modifier.size(14.dp))
+            }
+
+            // Compact pinned quick-launch strip
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                pinnedApps.forEach { app ->
+                    val openWindow = uiState.openWindows.firstOrNull { it.appId == app }
+                    val isFocused = openWindow != null && openWindow.id == uiState.activeWindowId && !openWindow.isMinimized
+                    Box(
+                        modifier = Modifier
+                            .size(26.dp)
+                            .clip(RoundedCornerShape(7.dp))
+                            .background(if (isFocused) NeonCrimson.copy(alpha = 0.2f) else Color.Transparent)
+                            .clickable { onAppClick(app) }
+                            .testTag("taskbar_app_${app.name.lowercase()}"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        ApexAppIconBadge(appId = app, size = 20.dp, iconSize = 11.dp, highlighted = isFocused)
+                    }
+                }
+            }
+
+            // Divider between pinned apps and Open Window Tabs
+            Box(
+                modifier = Modifier
+                    .width(1.dp)
+                    .height(18.dp)
+                    .background(palette.neonWhiteBorder.copy(alpha = 0.28f))
+            )
+
+            // Center: Scrollable Open Window Tabs (PC-style tabs showing ALL open apps clearly!)
             Row(
                 modifier = Modifier
                     .weight(1f)
                     .horizontalScroll(rememberScrollState()),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                val startOpen = uiState.activeOverlay == OverlayPanel.START_MENU
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(if (startOpen) NeonCrimson.copy(alpha = 0.24f) else Color.Transparent)
-                        .border(if (startOpen) 1.dp else 0.dp, if (startOpen) NeonCrimsonBright else Color.Transparent, RoundedCornerShape(9.dp))
-                        .clickable(onClick = onStartClick)
-                        .testTag("taskbar_start_button"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    ApexOsEmblem(modifier = Modifier.size(21.dp), animated = startOpen)
-                }
-
-                Spacer(modifier = Modifier.width(3.dp))
-
-                val searchOpen = uiState.activeOverlay == OverlayPanel.SEARCH
-                IconButton(
-                    onClick = onSearchClick,
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(if (searchOpen) NeonCrimson.copy(alpha = 0.22f) else Color.Transparent)
-                        .testTag("taskbar_search_button")
-                ) {
-                    Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.taskbar_search_desc), tint = if (searchOpen) NeonCrimsonBright else palette.textPrimary, modifier = Modifier.size(17.dp))
-                }
-
-                val taskViewOpen = uiState.activeOverlay == OverlayPanel.TASK_VIEW
-                IconButton(
-                    onClick = onTaskViewClick,
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(if (taskViewOpen) NeonCrimson.copy(alpha = 0.22f) else Color.Transparent)
-                        .testTag("taskbar_taskview_button")
-                ) {
-                    Icon(Icons.Rounded.ViewCarousel, contentDescription = "Task View", tint = if (taskViewOpen) NeonCrimsonBright else palette.textPrimary, modifier = Modifier.size(17.dp))
-                }
-
-                Spacer(modifier = Modifier.width(4.dp))
-
-                taskbarApps.forEach { app ->
-                    val openWindow = uiState.openWindows.firstOrNull { it.appId == app }
-                    val isRunning = openWindow != null
-                    val isFocused = openWindow != null && openWindow.id == uiState.activeWindowId && !openWindow.isMinimized
-                    val indicatorWidth by animateDpAsState(
-                        targetValue = when {
-                            isFocused -> 16.dp
-                            isRunning -> 6.dp
-                            else -> 0.dp
-                        },
-                        label = "taskbar_pill_width"
+                if (uiState.openWindows.isEmpty()) {
+                    Text(
+                        text = "ApexOS • ApexMods",
+                        fontFamily = OrbitronFontFamily,
+                        fontSize = 9.sp,
+                        color = palette.textSecondary.copy(alpha = 0.75f),
+                        modifier = Modifier.padding(start = 4.dp)
                     )
-
-                    Column(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(RoundedCornerShape(9.dp))
-                            .background(if (isFocused) NeonCrimson.copy(alpha = 0.16f) else Color.Transparent)
-                            .clickable { onAppClick(app) }
-                            .padding(top = 3.dp, bottom = 2.dp)
-                            .testTag("taskbar_app_${app.name.lowercase()}"),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        ApexAppIconBadge(appId = app, size = 25.dp, iconSize = 13.dp, highlighted = isFocused)
-                        Box(
+                } else {
+                    uiState.openWindows.forEach { win ->
+                        val isFocused = win.id == uiState.activeWindowId && !win.isMinimized
+                        val pillWidth by animateDpAsState(if (isFocused) 18.dp else 8.dp, label = "tab_pill")
+                        Column(
                             modifier = Modifier
-                                .width(indicatorWidth)
-                                .height(2.4.dp)
-                                .clip(RoundedCornerShape(50))
-                                .background(if (isFocused) NeonCrimsonBright else palette.textSecondary)
-                        )
+                                .height(26.dp)
+                                .clip(RoundedCornerShape(7.dp))
+                                .background(
+                                    if (isFocused) NeonCrimson.copy(alpha = 0.22f)
+                                    else palette.cardSurface.copy(alpha = 0.72f)
+                                )
+                                .border(
+                                    0.8.dp,
+                                    if (isFocused) NeonCrimsonBright else palette.neonWhiteBorder.copy(alpha = 0.28f),
+                                    RoundedCornerShape(7.dp)
+                                )
+                                .clickable {
+                                    if (isFocused) onAppClick(win.appId) else onFocusWindow(win.id)
+                                }
+                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                            verticalArrangement = Arrangement.SpaceBetween,
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                ApexAppIconBadge(appId = win.appId, size = 15.dp, iconSize = 9.dp, highlighted = isFocused)
+                                Text(
+                                    text = win.title,
+                                    fontSize = 9.5.sp,
+                                    fontWeight = if (isFocused) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (win.isMinimized) palette.textSecondary else palette.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.width(62.dp)
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(14.dp)
+                                        .clip(CircleShape)
+                                        .clickable { onCloseWindow(win.id) },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.Close,
+                                        contentDescription = "Close ${win.title}",
+                                        tint = if (isFocused) NeonCrimsonBright else palette.textSecondary,
+                                        modifier = Modifier.size(10.dp)
+                                    )
+                                }
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .width(pillWidth)
+                                    .height(1.8.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(if (isFocused) NeonCrimsonBright else palette.textSecondary.copy(alpha = 0.6f))
+                            )
+                        }
                     }
-                    Spacer(modifier = Modifier.width(2.dp))
                 }
             }
 
@@ -1009,8 +1119,8 @@ private fun WindowsNeonTaskbar(
                     IconButton(
                         onClick = onToggleTrackpad,
                         modifier = Modifier
-                            .size(34.dp)
-                            .clip(RoundedCornerShape(8.dp))
+                            .size(26.dp)
+                            .clip(RoundedCornerShape(7.dp))
                             .background(if (uiState.trackpadVisible) NeonCrimson.copy(alpha = 0.24f) else Color.Transparent)
                             .testTag("taskbar_cursor_button")
                     ) {
@@ -1018,54 +1128,54 @@ private fun WindowsNeonTaskbar(
                             imageVector = Icons.Rounded.Mouse,
                             contentDescription = stringResource(R.string.taskbar_cursor_desc),
                             tint = if (uiState.trackpadVisible) NeonCrimsonBright else palette.textPrimary,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(13.dp)
                         )
                     }
                 }
 
                 Row(
                     modifier = Modifier
-                        .height(34.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .height(26.dp)
+                        .clip(RoundedCornerShape(7.dp))
                         .background(if (uiState.activeOverlay == OverlayPanel.QUICK_SETTINGS) NeonCrimson.copy(alpha = 0.22f) else Color.Transparent)
                         .clickable(onClick = onQuickSettingsClick)
-                        .padding(horizontal = 6.dp)
+                        .padding(horizontal = 5.dp)
                         .testTag("taskbar_quick_settings_button"),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Icon(
                         imageVector = if (uiState.quickSettings.wifiEnabled) Icons.Rounded.Wifi else Icons.Rounded.WifiOff,
                         contentDescription = stringResource(R.string.taskbar_quick_settings_desc),
                         tint = if (uiState.quickSettings.wifiEnabled) palette.textPrimary else palette.textSecondary,
-                        modifier = Modifier.size(15.dp)
+                        modifier = Modifier.size(13.dp)
                     )
                     Icon(
                         imageVector = if (uiState.settings.soundEffectsEnabled && uiState.quickSettings.soundVolume > 0.02f) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
                         contentDescription = "Audio",
                         tint = palette.textPrimary,
-                        modifier = Modifier.size(15.dp)
+                        modifier = Modifier.size(13.dp)
                     )
                 }
 
                 Column(
                     modifier = Modifier
-                        .height(36.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .height(28.dp)
+                        .clip(RoundedCornerShape(7.dp))
                         .background(if (uiState.activeOverlay == OverlayPanel.NOTIFICATIONS) NeonCrimson.copy(alpha = 0.22f) else Color.Transparent)
                         .clickable(onClick = onClockClick)
-                        .padding(horizontal = 6.dp)
+                        .padding(horizontal = 5.dp)
                         .testTag("taskbar_clock_button"),
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.End
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                         if (uiState.notifications.isNotEmpty()) {
-                            Box(modifier = Modifier.size(4.5.dp).clip(CircleShape).background(NeonCrimsonBright))
+                            Box(modifier = Modifier.size(4.dp).clip(CircleShape).background(NeonCrimsonBright))
                         }
-                        Text(uiState.formattedTime.ifEmpty { "09:30" }, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
+                        Text(uiState.formattedTime.ifEmpty { "09:30" }, fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
                     }
-                    Text(uiState.formattedShortDate.ifEmpty { "12/02/2026" }, fontSize = 8.5.sp, color = palette.textSecondary)
+                    Text(uiState.formattedShortDate.ifEmpty { "12/02/2026" }, fontSize = 7.5.sp, color = palette.textSecondary)
                 }
             }
         }

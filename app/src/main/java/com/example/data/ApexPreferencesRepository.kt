@@ -35,6 +35,7 @@ class ApexPreferencesRepository(private val context: Context) {
         val SOUND_EFFECTS = booleanPreferencesKey("sound_effects")
         val DESKTOP_WIDGET = booleanPreferencesKey("desktop_widget")
         val COMPACT_ICONS = booleanPreferencesKey("compact_icons")
+        val UI_SCALE = floatPreferencesKey("ui_scale")
         val NEON_MOTION = booleanPreferencesKey("neon_motion")
         val SOUND_VOLUME = floatPreferencesKey("sound_volume")
         val BRIGHTNESS = floatPreferencesKey("brightness")
@@ -70,12 +71,13 @@ class ApexPreferencesRepository(private val context: Context) {
                 fastAnimations = prefs[Keys.FAST_ANIMATIONS] ?: false,
                 windowsCursorEnabled = prefs[Keys.WINDOWS_CURSOR] ?: true,
                 cursorColorPreset = cursorColor,
-                cursorScale = prefs[Keys.CURSOR_SCALE] ?: 1.0f,
-                cursorOffsetDp = prefs[Keys.CURSOR_OFFSET] ?: 30f,
+                cursorScale = prefs[Keys.CURSOR_SCALE] ?: 0.95f,
+                cursorOffsetDp = prefs[Keys.CURSOR_OFFSET] ?: 28f,
                 cursorTrailEnabled = prefs[Keys.CURSOR_TRAIL] ?: true,
                 soundEffectsEnabled = prefs[Keys.SOUND_EFFECTS] ?: true,
                 showDesktopWidget = prefs[Keys.DESKTOP_WIDGET] ?: true,
-                compactIcons = prefs[Keys.COMPACT_ICONS] ?: true
+                compactIcons = prefs[Keys.COMPACT_ICONS] ?: true,
+                uiScale = prefs[Keys.UI_SCALE] ?: 0.88f
             )
         }
 
@@ -127,7 +129,7 @@ class ApexPreferencesRepository(private val context: Context) {
     }
 
     suspend fun setCursorOffsetDp(offset: Float) {
-        context.apexDataStore.edit { it[Keys.CURSOR_OFFSET] = offset.coerceIn(0f, 56f) }
+        context.apexDataStore.edit { it[Keys.CURSOR_OFFSET] = offset.coerceIn(0f, 64f) }
     }
 
     suspend fun setCursorTrailEnabled(enabled: Boolean) {
@@ -144,6 +146,10 @@ class ApexPreferencesRepository(private val context: Context) {
 
     suspend fun setCompactIcons(enabled: Boolean) {
         context.apexDataStore.edit { it[Keys.COMPACT_ICONS] = enabled }
+    }
+
+    suspend fun setUiScale(scale: Float) {
+        context.apexDataStore.edit { it[Keys.UI_SCALE] = scale.coerceIn(0.78f, 1.05f) }
     }
 
     suspend fun setInstalledStoreApps(apps: Set<ApexAppId>) {

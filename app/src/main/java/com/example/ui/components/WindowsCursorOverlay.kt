@@ -1,6 +1,11 @@
 package com.example.ui.components
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -85,6 +90,21 @@ fun WindowsCursorContainer(
     val trailPoints = remember { mutableStateListOf<Offset>() }
     val rippleRadius = remember { Animatable(0f) }
     val rippleAlpha = remember { Animatable(0f) }
+
+    val rainbowHue by if (colorPreset.isRainbow && enabled) {
+        rememberInfiniteTransition(label = "cursor_rainbow_transition").animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing), RepeatMode.Restart),
+            label = "cursor_rainbow_hue"
+        )
+    } else {
+        remember { mutableStateOf(0f) }
+    }
+
+    val activeGlow = if (colorPreset.isRainbow) Color.hsv(rainbowHue, 0.92f, 1f) else colorPreset.glowColor
+    val activeStroke = if (colorPreset.isRainbow) Color.hsv((rainbowHue + 32f) % 360f, 0.95f, 1f) else colorPreset.strokeColor
+    val activeFill = colorPreset.fillColor
 
     LaunchedEffect(clickPulseCount) {
         if (clickPulseCount > 0) {
@@ -187,7 +207,7 @@ fun WindowsCursorContainer(
                         Icon(
                             Icons.Rounded.Mouse,
                             contentDescription = null,
-                            tint = colorPreset.glowColor,
+                            tint = activeGlow,
                             modifier = Modifier.size(14.dp)
                         )
                         Text(
@@ -212,7 +232,7 @@ fun WindowsCursorContainer(
                         .height(84.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .background(Color(0xFF0A0A12))
-                        .border(1.dp, colorPreset.glowColor.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+                        .border(1.dp, activeGlow.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
                         .pointerInput(containerSize, trailEnabled) {
                             detectDragGestures { change, dragAmount ->
                                 change.consume()
@@ -252,13 +272,19 @@ fun WindowsCursorContainer(
                 val pos = cursorPos.value
                 val scale = cursorScale.coerceIn(0.7f, 1.6f)
 
-                // Neon motion trail
+                // Neon motion trail (with flowing RGB spectrum in Rainbow mode)
                 if (trailEnabled && trailPoints.size > 1) {
                     val count = trailPoints.size
                     trailPoints.forEachIndexed { idx, pt ->
                         val frac = (idx + 1).toFloat() / count.toFloat()
+                        val dotColor = if (colorPreset.isRainbow) {
+                            val h = ((rainbowHue - (count - idx) * 28f) % 360f + 360f) % 360f
+                            Color.hsv(h, 0.95f, 1f)
+                        } else {
+                            activeGlow
+                        }
                         drawCircle(
-                            color = colorPreset.glowColor.copy(alpha = frac * 0.34f),
+                            color = dotColor.copy(alpha = frac * 0.42f),
                             radius = (2.2f + frac * 3.8f) * scale * 1.dp.toPx(),
                             center = pt
                         )
@@ -269,13 +295,13 @@ fun WindowsCursorContainer(
                 val tp = touchPoint.value
                 if (isPressed && tp != null && cursorOffsetDp >= 6f) {
                     drawLine(
-                        color = colorPreset.glowColor.copy(alpha = 0.28f),
+                        color = activeGlow.copy(alpha = 0.28f),
                         start = tp,
                         end = pos,
                         strokeWidth = 1.2.dp.toPx()
                     )
                     drawCircle(
-                        color = colorPreset.glowColor.copy(alpha = 0.45f),
+                        color = activeGlow.copy(alpha = 0.45f),
                         radius = 3.5.dp.toPx(),
                         center = tp,
                         style = Stroke(width = 1.2.dp.toPx())
@@ -285,7 +311,7 @@ fun WindowsCursorContainer(
                 // Click ripple ring at cursor tip
                 if (rippleAlpha.value > 0.01f) {
                     drawCircle(
-                        color = colorPreset.glowColor.copy(alpha = rippleAlpha.value),
+                        color = activeGlow.copy(alpha = rippleAlpha.value),
                         radius = rippleRadius.value,
                         center = pos,
                         style = Stroke(width = 2.2.dp.toPx())
@@ -311,18 +337,18 @@ fun WindowsCursorContainer(
                     // Outer neon halo
                     drawPath(
                         path = cursorPath,
-                        color = colorPreset.glowColor.copy(alpha = if (isPressed) 0.65f else 0.42f),
+                        color = activeGlow.copy(alpha = if (isPressed) 0.72f else 0.46f),
                         style = Stroke(width = 5.2f * s, join = StrokeJoin.Round)
                     )
                     // Primary cursor body
                     drawPath(
                         path = cursorPath,
-                        color = colorPreset.fillColor
+                        color = activeFill
                     )
                     // Razor neon outline
                     drawPath(
                         path = cursorPath,
-                        color = colorPreset.strokeColor,
+                        color = activeStroke,
                         style = Stroke(width = 1.6f * s, join = StrokeJoin.Round)
                     )
                 }

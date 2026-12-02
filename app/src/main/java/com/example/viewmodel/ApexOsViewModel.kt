@@ -53,6 +53,7 @@ data class ApexOsUiState(
     val usedStorageBytes: Long = 0L,
     val activeNotePath: String = "Desktop/Welcome.txt",
     val activeNoteContent: String = "",
+    val activeExePath: String = "Program Files/ApexBench.exe",
     // Python IDE State
     val activePythonPath: String = "Python/hello.py",
     val activePythonCode: String = "",
@@ -78,7 +79,7 @@ data class ApexOsUiState(
         get() = openWindows.filter { !it.isMinimized }.maxByOrNull { it.zIndex }?.id
 
     val installedApps: List<ApexAppId>
-        get() = ApexAppId.entries.filter { it.isCoreApp || it in installedOptionalApps }
+        get() = ApexAppId.entries.filter { it.showOnDesktop && (it.isCoreApp || it in installedOptionalApps) }
 
     val pythonFiles: List<FsEntry>
         get() = allDiskFiles.filter { it.name.endsWith(".py", ignoreCase = true) }
@@ -422,6 +423,21 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun resizeWindow(windowId: String, deltaWidthFrac: Float, deltaHeightFrac: Float) {
+        _uiState.update { state ->
+            state.copy(
+                openWindows = state.openWindows.map {
+                    if (it.id == windowId && it.snapMode == WindowSnapMode.FLOATING) {
+                        it.copy(
+                            widthFraction = (it.widthFraction + deltaWidthFrac).coerceIn(0.42f, 0.96f),
+                            heightFraction = (it.heightFraction + deltaHeightFrac).coerceIn(0.50f, 0.96f)
+                        )
+                    } else it
+                }
+            )
+        }
+    }
+
     fun toggleOverlay(panel: OverlayPanel) {
         soundEngine.playClick(vol(), sfx())
         _uiState.update { state ->
@@ -502,16 +518,84 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun openDiskFile(relativePath: String) {
-        if (relativePath.endsWith(".py", ignoreCase = true)) {
-            val code = fs.readFileText(relativePath)
-            _uiState.update {
-                it.copy(activePythonPath = relativePath, activePythonCode = code, pythonOutput = "", pythonError = null)
+        when {
+            relativePath.endsWith(".exe", ignoreCase = true) -> openExeFile(relativePath)
+            relativePath.endsWith(".py", ignoreCase = true) -> {
+                val code = fs.readFileText(relativePath)
+                _uiState.update {
+                    it.copy(activePythonPath = relativePath, activePythonCode = code, pythonOutput = "", pythonError = null)
+                }
+                openApp(ApexAppId.PYTHON)
             }
-            openApp(ApexAppId.PYTHON)
-        } else {
-            val text = fs.readFileText(relativePath)
-            _uiState.update { it.copy(activeNotePath = relativePath, activeNoteContent = text) }
-            openApp(ApexAppId.NOTEPAD)
+            else -> {
+                val text = fs.readFileText(relativePath)
+                _uiState.update { it.copy(activeNotePath = relativePath, activeNoteContent = text) }
+                openApp(ApexAppId.NOTEPAD)
+            }
+        }
+    }
+
+    fun openExeFile(relativePath: String) {
+        val bytes = fs.readFileBytes(relativePath, 16_384)
+        val ascii = String(bytes, Charsets.ISO_8859_1)
+        val markerIdx = ascii.indexOf("APEXEXE|")
+        if (markerIdx >= 0) {
+            val action = ascii.substring(markerIdx + "APEXEXE|".length).substringBefore('|')
+            if (action.startsWith("APP:")) {
+                val targetName = action.removePrefix("APP:")
+                val app = ApexAppId.entries.firstOrNull { it.name == targetName }
+                if (app != null) {
+                    openApp(app)
+                    return
+                }
+            }
+        }
+        val exeTitle = relativePath.substringAfterLast('/')
+        _uiState.update { state ->
+            state.copy(
+                activeExePath = relativePath,
+                openWindows = state.openWindows.map { w ->
+                    if (w.appId == ApexAppId.EXE_RUNNER) w.copy(title = exeTitle) else w
+                }
+            )
+        }
+        openApp(ApexAppId.EXE_RUNNER)
+        _uiState.update { state ->
+            state.copy(
+                openWindows = state.openWindows.map { w ->
+                    if (w.appId == ApexAppId.EXE_RUNNER) w.copy(title = exeTitle) else w
+                }
+            )
+        }
+    }
+
+    fun runEmbeddedPythonForExe(code: String, onResult: (String) -> Unit) {
+        viewModelScope.launch(Dispatchers.Default) {
+            val res = pythonEngine.execute(code, resetState = true)
+            val combined = buildString {
+                if (res.output.isNotEmpty()) append(res.output)
+                if (res.error != null) {
+                    if (isNotEmpty()) append("\n")
+                    append(res.error)
+                }
+            }
+            withContext(Dispatchers.Main) { onResult(combined) }
+        }
+    }
+
+    fun renameFsEntry(relativePath: String, newName: String) {
+        if (fs.renameEntry(relativePath, newName)) refreshFileSystem()
+    }
+
+    fun copyFsEntry(relativePath: String) {
+        if (fs.copyEntry(relativePath)) refreshFileSystem()
+    }
+
+    fun buildExeFromPython(pyRelPath: String) {
+        val created = fs.buildExeFromPython(pyRelPath)
+        if (created != null) {
+            refreshFileSystem()
+            pushNotification("Built EXE", created.substringAfterLast('/'), ApexAppId.THIS_PC)
         }
     }
 
@@ -711,6 +795,11 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch { prefsRepo.setCompactIcons(enabled) }
     }
 
+    fun setUiScale(scale: Float) {
+        _uiState.update { it.copy(settings = it.settings.copy(uiScale = scale)) }
+        viewModelScope.launch { prefsRepo.setUiScale(scale) }
+    }
+
     fun previewStartupSound() {
         soundEngine.playStartupChime(vol().coerceAtLeast(0.5f), true)
     }
@@ -884,9 +973,36 @@ class ApexOsViewModel(application: Application) : AndroidViewModel(application) 
                 if (target != null) { openApp(target); out.add(TerminalEntry(++terminalCounter, "Launched ${target.title}", isAccent = true)) }
                 else out.add(TerminalEntry(++terminalCounter, "App not found: $arg", isError = true))
             }
+            "run" -> {
+                val rel = resolveTerminalPath(arg)
+                if (fs.getRealFile(rel)?.exists() == true) {
+                    openDiskFile(rel)
+                    out.add(TerminalEntry(++terminalCounter, "Launched $rel", isAccent = true))
+                } else {
+                    out.add(TerminalEntry(++terminalCounter, "Executable not found: $arg", isError = true))
+                }
+            }
             "lock" -> lockSystem()
             "reboot", "restart" -> restartSystem()
-            else -> out.add(TerminalEntry(++terminalCounter, "Unknown command: $base", isError = true))
+            else -> {
+                if (base.endsWith(".exe")) {
+                    val directRel = resolveTerminalPath(cmd)
+                    val pfRel = "Program Files/$cmd"
+                    val resolved = when {
+                        fs.getRealFile(directRel)?.exists() == true -> directRel
+                        fs.getRealFile(pfRel)?.exists() == true -> pfRel
+                        else -> null
+                    }
+                    if (resolved != null) {
+                        openExeFile(resolved)
+                        out.add(TerminalEntry(++terminalCounter, "Running C:\\${resolved.replace('/', '\\')}", isAccent = true))
+                    } else {
+                        out.add(TerminalEntry(++terminalCounter, "'$cmd' is not recognized as an executable.", isError = true))
+                    }
+                } else {
+                    out.add(TerminalEntry(++terminalCounter, "Unknown command: $base", isError = true))
+                }
+            }
         }
 
         _uiState.update { state ->

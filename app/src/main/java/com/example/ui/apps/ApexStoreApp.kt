@@ -68,14 +68,20 @@ fun ApexStoreApp(
 
     val catalog = remember {
         listOf(
+            ApexAppId.BLOCKS,
+            ApexAppId.BREAKOUT,
+            ApexAppId.PONG,
             ApexAppId.GAME_2048,
             ApexAppId.MINESWEEPER,
             ApexAppId.FLAPPY,
             ApexAppId.SNAKE,
             ApexAppId.MEMORY,
             ApexAppId.TICTACTOE,
-            ApexAppId.MUSIC,
+            ApexAppId.CODE_STUDIO,
+            ApexAppId.BOOSTER,
+            ApexAppId.PIXEL_ART,
             ApexAppId.PAINT,
+            ApexAppId.MUSIC,
             ApexAppId.CALENDAR,
             ApexAppId.CONVERTER,
             ApexAppId.STICKY_NOTES,

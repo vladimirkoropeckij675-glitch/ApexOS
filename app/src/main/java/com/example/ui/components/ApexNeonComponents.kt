@@ -16,29 +16,36 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Brush
 import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.Dangerous
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Flight
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Grid3x3
 import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.Html
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.ShoppingBag
 import androidx.compose.material.icons.rounded.SportsEsports
+import androidx.compose.material.icons.rounded.SportsTennis
 import androidx.compose.material.icons.rounded.StickyNote2
 import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material.icons.rounded.ViewModule
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -431,8 +438,15 @@ fun appIconVector(appId: ApexAppId): ImageVector = when (appId) {
     ApexAppId.CALCULATOR -> Icons.Rounded.Calculate
     ApexAppId.SETTINGS -> Icons.Rounded.Settings
     ApexAppId.RECYCLE_BIN -> Icons.Rounded.DeleteOutline
+    ApexAppId.EXE_RUNNER -> Icons.Rounded.PlayCircle
     ApexAppId.PAINT -> Icons.Rounded.Palette
+    ApexAppId.PIXEL_ART -> Icons.Rounded.Brush
     ApexAppId.TASK_MANAGER -> Icons.Rounded.Memory
+    ApexAppId.BOOSTER -> Icons.Rounded.CleaningServices
+    ApexAppId.CODE_STUDIO -> Icons.Rounded.Html
+    ApexAppId.BLOCKS -> Icons.Rounded.Extension
+    ApexAppId.BREAKOUT -> Icons.Rounded.ViewModule
+    ApexAppId.PONG -> Icons.Rounded.SportsTennis
     ApexAppId.SNAKE -> Icons.Rounded.SportsEsports
     ApexAppId.GAME_2048 -> Icons.Rounded.GridView
     ApexAppId.MINESWEEPER -> Icons.Rounded.Dangerous
@@ -464,10 +478,16 @@ fun ApexAppIconBadge(
         ApexAppId.PYTHON,
         ApexAppId.TERMINAL,
         ApexAppId.BROWSER,
+        ApexAppId.EXE_RUNNER,
+        ApexAppId.BLOCKS,
+        ApexAppId.BREAKOUT,
+        ApexAppId.PONG,
         ApexAppId.SNAKE,
         ApexAppId.GAME_2048,
         ApexAppId.FLAPPY,
         ApexAppId.MUSIC,
+        ApexAppId.CODE_STUDIO,
+        ApexAppId.BOOSTER,
         ApexAppId.VAULT -> true
         else -> highlighted
     }

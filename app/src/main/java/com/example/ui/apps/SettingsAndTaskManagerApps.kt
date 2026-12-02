@@ -1,5 +1,11 @@
 package com.example.ui.apps
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -8,6 +14,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -85,6 +93,7 @@ import com.example.ui.theme.NeonSuccess
 import com.example.ui.theme.NeonWhitePure
 import com.example.ui.theme.OrbitronFontFamily
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsApp(
     settings: ApexSettingsState,
@@ -105,6 +114,7 @@ fun SettingsApp(
     onPreviewStartupSound: () -> Unit,
     onToggleDesktopWidget: (Boolean) -> Unit,
     onToggleCompactIcons: (Boolean) -> Unit,
+    onUiScaleChange: (Float) -> Unit,
     onOpenApexModsYouTube: () -> Unit,
     onRestartBoot: () -> Unit
 ) {
@@ -205,6 +215,19 @@ fun SettingsApp(
                         HorizontalDivider(color = palette.neonWhiteBorder.copy(alpha = 0.22f))
                         ToggleRow("Compact PC Icons", settings.compactIcons, onToggleCompactIcons)
                         ToggleRow("Desktop HUD Widget", settings.showDesktopWidget, onToggleDesktopWidget)
+                        HorizontalDivider(color = palette.neonWhiteBorder.copy(alpha = 0.22f))
+                        Column {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("UI Compact Scale (DPI)", style = MaterialTheme.typography.titleSmall, color = palette.textPrimary)
+                                Text("${(settings.uiScale * 100).toInt()}%", style = MaterialTheme.typography.labelMedium, color = NeonCrimsonBright)
+                            }
+                            Slider(
+                                value = settings.uiScale,
+                                onValueChange = onUiScaleChange,
+                                valueRange = 0.76f..1.05f,
+                                colors = SliderDefaults.colors(thumbColor = NeonWhitePure, activeTrackColor = NeonCrimsonBright)
+                            )
+                        }
                     }
 
                     SettingsCard(title = "WALLPAPERS") {
@@ -276,73 +299,121 @@ fun SettingsApp(
                         ToggleRow("Neon Cursor Trail", settings.cursorTrailEnabled, onToggleCursorTrail)
                     }
 
-                    SettingsCard(title = "CURSOR COLOR & PREVIEW") {
+                    SettingsCard(title = "CURSOR COLOR (${CursorColorPreset.entries.size} PRESETS)") {
+                        val rainbowTransition = rememberInfiniteTransition(label = "settings_rainbow")
+                        val previewHue by rainbowTransition.animateFloat(
+                            initialValue = 0f,
+                            targetValue = 360f,
+                            animationSpec = infiniteRepeatable(tween(2200, easing = LinearEasing), RepeatMode.Restart),
+                            label = "preview_rainbow_hue"
+                        )
+                        val previewGlow = if (settings.cursorColorPreset.isRainbow) {
+                            Color.hsv(previewHue, 0.92f, 1f)
+                        } else settings.cursorColorPreset.glowColor
+                        val previewStroke = if (settings.cursorColorPreset.isRainbow) {
+                            Color.hsv((previewHue + 30f) % 360f, 0.95f, 1f)
+                        } else settings.cursorColorPreset.strokeColor
+
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             // Live Mini Preview Box
-                            Box(
-                                modifier = Modifier
-                                    .size(56.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(Color(0xFF0A0A12))
-                                    .border(1.dp, settings.cursorColorPreset.glowColor.copy(alpha = 0.7f), RoundedCornerShape(12.dp)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Canvas(modifier = Modifier.size(34.dp)) {
-                                    val s = 1.dp.toPx() * settings.cursorScale.coerceIn(0.75f, 1.35f)
-                                    val path = Path().apply {
-                                        moveTo(0f, 0f)
-                                        lineTo(0f, 20.5f * s)
-                                        lineTo(5.2f * s, 15.6f * s)
-                                        lineTo(8.8f * s, 22.8f * s)
-                                        lineTo(12.0f * s, 21.2f * s)
-                                        lineTo(8.4f * s, 14.1f * s)
-                                        lineTo(15.1f * s, 14.1f * s)
-                                        close()
-                                    }
-                                    val tx = 8.dp.toPx()
-                                    val ty = 4.dp.toPx()
-                                    withTransform({ translate(left = tx, top = ty) }) {
-                                        drawPath(path, settings.cursorColorPreset.glowColor.copy(alpha = 0.45f), style = Stroke(4.5f * s, join = StrokeJoin.Round))
-                                        drawPath(path, settings.cursorColorPreset.fillColor)
-                                        drawPath(path, settings.cursorColorPreset.strokeColor, style = Stroke(1.6f * s, join = StrokeJoin.Round))
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(56.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(Color(0xFF0A0A12))
+                                        .border(1.2.dp, previewGlow.copy(alpha = 0.85f), RoundedCornerShape(12.dp)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Canvas(modifier = Modifier.size(34.dp)) {
+                                        val s = 1.dp.toPx() * settings.cursorScale.coerceIn(0.75f, 1.35f)
+                                        val path = Path().apply {
+                                            moveTo(0f, 0f)
+                                            lineTo(0f, 20.5f * s)
+                                            lineTo(5.2f * s, 15.6f * s)
+                                            lineTo(8.8f * s, 22.8f * s)
+                                            lineTo(12.0f * s, 21.2f * s)
+                                            lineTo(8.4f * s, 14.1f * s)
+                                            lineTo(15.1f * s, 14.1f * s)
+                                            close()
+                                        }
+                                        val tx = 8.dp.toPx()
+                                        val ty = 4.dp.toPx()
+                                        withTransform({ translate(left = tx, top = ty) }) {
+                                            drawPath(path, previewGlow.copy(alpha = 0.5f), style = Stroke(4.5f * s, join = StrokeJoin.Round))
+                                            drawPath(path, settings.cursorColorPreset.fillColor)
+                                            drawPath(path, previewStroke, style = Stroke(1.6f * s, join = StrokeJoin.Round))
+                                        }
                                     }
                                 }
+                                Text(
+                                    text = settings.cursorColorPreset.label,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = previewGlow
+                                )
                             }
 
-                            LazyRow(
+                            FlowRow(
                                 modifier = Modifier.weight(1f),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                verticalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
-                                items(CursorColorPreset.entries) { preset ->
+                                val rainbowSweep = remember {
+                                    Brush.sweepGradient(
+                                        listOf(
+                                            Color(0xFFFF1744),
+                                            Color(0xFFFFD600),
+                                            Color(0xFF00E676),
+                                            Color(0xFF00E5FF),
+                                            Color(0xFF2979FF),
+                                            Color(0xFFD500F9),
+                                            Color(0xFFFF1744)
+                                        )
+                                    )
+                                }
+                                CursorColorPreset.entries.forEach { preset ->
                                     val selected = settings.cursorColorPreset == preset
                                     Column(
                                         horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp),
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(if (selected) NeonCrimson.copy(alpha = 0.2f) else Color.Transparent)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(if (selected) NeonCrimson.copy(alpha = 0.22f) else palette.glassSurface.copy(alpha = 0.45f))
                                             .border(
-                                                1.1.dp,
-                                                if (selected) preset.glowColor else Color.Transparent,
-                                                RoundedCornerShape(10.dp)
+                                                1.dp,
+                                                if (selected) {
+                                                    if (preset.isRainbow) previewGlow else preset.glowColor
+                                                } else Color.Transparent,
+                                                RoundedCornerShape(8.dp)
                                             )
                                             .clickable { onSelectCursorColor(preset) }
-                                            .padding(horizontal = 8.dp, vertical = 6.dp)
+                                            .padding(horizontal = 6.dp, vertical = 4.dp)
                                     ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(22.dp)
-                                                .clip(CircleShape)
-                                                .background(preset.fillColor)
-                                                .border(2.5.dp, preset.strokeColor, CircleShape)
-                                        )
+                                        if (preset.isRainbow) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(20.dp)
+                                                    .clip(CircleShape)
+                                                    .background(rainbowSweep)
+                                                    .border(1.5.dp, Color.White, CircleShape)
+                                            )
+                                        } else {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(20.dp)
+                                                    .clip(CircleShape)
+                                                    .background(preset.fillColor)
+                                                    .border(2.2.dp, preset.strokeColor, CircleShape)
+                                            )
+                                        }
                                         Text(
                                             text = preset.label,
-                                            fontSize = 10.sp,
+                                            fontSize = 8.5.sp,
                                             color = palette.textPrimary
                                         )
                                     }
